@@ -1,0 +1,9 @@
+Impeccable Board
+Copyright 2026 Impeccable Board contributors
+
+This distribution includes Excalidraw, Lucide, Bricolage Grotesque, Public Sans,
+React, and other open-source dependencies. Their copyright and license notices
+are available in their distributed packages and lockfile records.
+
+The Impeccable design skill is used as a development tool under Apache-2.0 and
+is included project-locally under .agents/skills/impeccable.

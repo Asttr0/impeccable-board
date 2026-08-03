@@ -1,0 +1,22 @@
+node_modules/
+dist/
+server-dist/
+data/
+public/fonts/
+.agents/
+*.tsbuildinfo
+*.log
+.env
+.DS_Store
+
+# Impeccable runtime state
+.impeccable/config.local.json
+.impeccable/hook.cache.json
+.impeccable/hook.pending.json
+.impeccable/*.png
+.impeccable/live/server.json
+.impeccable/live/sessions/
+.impeccable/live/previews/
+.impeccable/live/annotations/
+.impeccable/live/cache/
+.impeccable/live/manual-edit-apply-transaction.json

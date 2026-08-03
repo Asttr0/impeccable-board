@@ -1,0 +1,14 @@
+services:
+  impeccable-board:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - impeccable-board-data:/data
+    environment:
+      PORT: 3000
+      DATA_PATH: /data/impeccable-board.db
+
+volumes:
+  impeccable-board-data:

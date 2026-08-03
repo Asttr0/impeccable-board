@@ -1,0 +1,10 @@
+node_modules
+dist
+server-dist
+data
+.git
+.impeccable
+.agents
+public/fonts
+*.tsbuildinfo
+*.log

@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-08-03T00:00:00Z",
+  "title": "Design System: Impeccable Board",
+  "extensions": {
+    "colorMeta": {
+      "ink": { "role": "neutral", "displayName": "Press Ink", "canonical": "#171a2c", "tonalRamp": ["#090a12", "#171a2c", "#30344c", "#545a73", "#7b8198", "#aeb3c3", "#d9dce5", "#f4f5f8"] },
+      "paper": { "role": "neutral", "displayName": "Warm Paper", "canonical": "#fffdf8", "tonalRamp": ["#29261f", "#4c473c", "#716a5b", "#978f7f", "#beb6a7", "#ded8cd", "#f3eee5", "#fffdf8"] },
+      "paper-cool": { "role": "neutral", "displayName": "Cool Paper", "canonical": "#f4f7ff", "tonalRamp": ["#192031", "#303b52", "#4e5b75", "#72809a", "#9aa6bb", "#c0cad8", "#e0e6f0", "#f4f7ff"] },
+      "cobalt": { "role": "primary", "displayName": "Workbench Cobalt", "canonical": "#1946d8", "tonalRamp": ["#07143f", "#0c277e", "#1035a5", "#1946d8", "#4e73e5", "#87a1ef", "#becdf8", "#eef2ff"] },
+      "cobalt-deep": { "role": "primary", "displayName": "Deep Cobalt", "canonical": "#0c277e", "tonalRamp": ["#050d2b", "#0c277e", "#173b9c", "#2b53b7", "#5877cb", "#8ca1dd", "#bec9ed", "#eef1fa"] },
+      "signal-coral": { "role": "secondary", "displayName": "Signal Coral", "canonical": "#ff4f64", "tonalRamp": ["#431018", "#731a28", "#a52539", "#d92f46", "#ff4f64", "#ff8996", "#ffc1c8", "#fff0f2"] },
+      "registration-yellow": { "role": "secondary", "displayName": "Registration Yellow", "canonical": "#ffc53d", "tonalRamp": ["#392b08", "#6a500d", "#997718", "#c99d28", "#ffc53d", "#ffd975", "#ffebad", "#fff9e5"] },
+      "decision-mint": { "role": "tertiary", "displayName": "Decision Mint", "canonical": "#00a878", "tonalRamp": ["#073427", "#075944", "#087555", "#00916a", "#00a878", "#47c69e", "#98e5c9", "#e8fff5"] },
+      "rule-line": { "role": "neutral", "displayName": "Rule Line", "canonical": "#d7dced", "tonalRamp": ["#202536", "#3b4255", "#596177", "#7c8499", "#a1a8ba", "#c2c8d6", "#d7dced", "#f4f6fb"] },
+      "muted-ink": { "role": "neutral", "displayName": "Muted Ink", "canonical": "#60677e", "tonalRamp": ["#171a24", "#2b2f3e", "#44495c", "#60677e", "#83899d", "#aaafbd", "#d0d3dc", "#f2f3f6"] },
+      "focus-cyan": { "role": "primary", "displayName": "Focus Cyan", "canonical": "#38c7ff", "tonalRamp": ["#063642", "#075a70", "#087e9e", "#0da5cf", "#38c7ff", "#78d9ff", "#b7ebff", "#ebfaff"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "The compressed landing promise and only the largest orientation statements." },
+      "headline": { "displayName": "Headline", "purpose": "Section and lobby statements with print-like authority." },
+      "title": { "displayName": "Title", "purpose": "Drawer, sheet, and modal headings at operational scale." },
+      "body": { "displayName": "Body", "purpose": "Explanatory copy and structured workflow content." },
+      "label": { "displayName": "Label", "purpose": "Dense controls, state, phase, and metadata text." }
+    },
+    "shadows": [
+      { "name": "panel-lift", "value": "0 16px 46px rgba(10, 25, 82, 0.17)", "purpose": "Floating operational overlays and sheets." },
+      { "name": "paper-stage", "value": "0 28px 80px rgba(5, 14, 54, 0.35)", "purpose": "The illustrative registration-board sheet." },
+      { "name": "action-contact", "value": "0 8px 20px rgba(23, 26, 44, 0.22)", "purpose": "Dark primary actions at rest." }
+    ],
+    "motion": [
+      { "name": "registration-ease", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Ink bands, note clusters, and hover lift settle quickly into alignment." },
+      { "name": "control-fast", "value": "140ms", "purpose": "Button transform, background, and shadow transitions." }
+    ],
+    "breakpoints": [
+      { "name": "compact", "value": "1100px" },
+      { "name": "mobile", "value": "780px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The decisive dark action used to create, enter, advance, or commit.",
+      "html": "<button class=\"ds-btn-primary\">Create private room <span aria-hidden=\"true\">→</span></button>",
+      "css": ".ds-btn-primary { min-height: 48px; border: 0; border-radius: 12px; padding: 0 20px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; color: white; background: var(--ink, #171a2c); box-shadow: 0 8px 20px rgba(23,26,44,.22); font: 740 14px/1.2 'Public Sans Variable', sans-serif; cursor: pointer; transition: transform 140ms cubic-bezier(.16,1,.3,1), background 140ms ease, box-shadow 140ms ease; } .ds-btn-primary:hover { transform: translateY(-2px); background: var(--blue-deep, #0c277e); } .ds-btn-primary:active { transform: translateY(0); } .ds-btn-primary:focus-visible { outline: 3px solid #38c7ff; outline-offset: 3px; }"
+    },
+    {
+      "name": "Signal Button",
+      "kind": "button",
+      "refersTo": "button-signal",
+      "description": "A phase-critical action in the reveal and other coral-signaled moments.",
+      "html": "<button class=\"ds-btn-signal\">Reveal selected <span aria-hidden=\"true\">→</span></button>",
+      "css": ".ds-btn-signal { min-height: 48px; border: 0; border-radius: 12px; padding: 0 20px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; color: white; background: var(--signal, #ff4f64); box-shadow: 0 8px 20px rgba(220,35,59,.22); font: 740 14px/1.2 'Public Sans Variable', sans-serif; cursor: pointer; transition: transform 140ms cubic-bezier(.16,1,.3,1), background 140ms ease; } .ds-btn-signal:hover { transform: translateY(-2px); background: #d92f46; } .ds-btn-signal:active { transform: translateY(0); } .ds-btn-signal:focus-visible { outline: 3px solid #38c7ff; outline-offset: 3px; }"
+    },
+    {
+      "name": "Room Name Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "A direct labeled field on paper for short operational input.",
+      "html": "<label class=\"ds-field\"><span>What should the team call you?</span><input placeholder=\"Your name\" /></label>",
+      "css": ".ds-field { display: grid; gap: 8px; color: var(--ink, #171a2c); font-family: 'Public Sans Variable', sans-serif; font-size: 13px; font-weight: 780; } .ds-field input { width: 100%; height: 54px; padding: 0 15px; border: 1px solid var(--line, #d7dced); border-radius: 10px; outline: none; color: var(--ink, #171a2c); background: white; font: 400 18px/1.3 'Public Sans Variable', sans-serif; } .ds-field input:hover { border-color: #aeb5ca; } .ds-field input:focus-visible { border-color: var(--blue, #1946d8); box-shadow: 0 0 0 3px rgba(25,70,216,.12); outline: 3px solid #38c7ff; outline-offset: 3px; }"
+    },
+    {
+      "name": "Connection Chip",
+      "kind": "chip",
+      "refersTo": "status-pill",
+      "description": "A compact status pill that makes the encrypted connection visible.",
+      "html": "<span class=\"ds-connection-chip\"><i></i> Encrypted</span>",
+      "css": ".ds-connection-chip { min-height: 30px; padding: 0 10px; display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; color: #baf5dc; background: rgba(0,168,120,.18); font: 750 11px/1.2 'Public Sans Variable', sans-serif; } .ds-connection-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--mint, #00a878); } .ds-connection-chip:hover { background: rgba(0,168,120,.26); } .ds-connection-chip:focus-visible { outline: 3px solid #38c7ff; outline-offset: 3px; }"
+    },
+    {
+      "name": "Phase Rail",
+      "kind": "nav",
+      "description": "The five visible passes from private input through commitment.",
+      "html": "<nav class=\"ds-phase-rail\" aria-label=\"Session progress\"><span class=\"ds-phase-done\"><b>✓</b>Private</span><i></i><span class=\"ds-phase-current\"><b>2</b>Reveal</span><i></i><span><b>3</b>Cluster</span><i></i><span><b>4</b>Vote</span><i></i><span><b>5</b>Commit</span></nav>",
+      "css": ".ds-phase-rail { min-height: 66px; padding: 0 18px; display: flex; align-items: center; gap: 9px; color: var(--muted, #60677e); background: white; border-bottom: 1px solid var(--line, #d7dced); font: 750 12px/1.2 'Public Sans Variable', sans-serif; } .ds-phase-rail span { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; } .ds-phase-rail b { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid #ccd2e1; border-radius: 50%; font-size: 11px; } .ds-phase-rail > i { width: 28px; height: 1px; background: #dfe3ee; } .ds-phase-rail .ds-phase-done { color: var(--blue, #1946d8); } .ds-phase-done b { color: white; background: var(--blue, #1946d8); border-color: var(--blue, #1946d8); } .ds-phase-rail .ds-phase-current { color: var(--ink, #171a2c); } .ds-phase-current b { color: white; background: var(--signal, #ff4f64); border-color: var(--signal, #ff4f64); box-shadow: 0 0 0 5px rgba(255,79,100,.12); } .ds-phase-rail span:hover b { transform: translateY(-1px); } .ds-phase-rail span:focus-visible { outline: 3px solid #38c7ff; outline-offset: 3px; }"
+    },
+    {
+      "name": "Private Idea",
+      "kind": "card",
+      "description": "A ruled local-only idea row inside the private tray.",
+      "html": "<article class=\"ds-private-idea\"><span>1</span><p>Keep the handoff simple.</p><button aria-label=\"Remove idea\">×</button></article>",
+      "css": ".ds-private-idea { min-height: 70px; padding: 12px; display: grid; grid-template-columns: 25px 1fr 30px; align-items: start; gap: 8px; color: var(--ink, #171a2c); background: white; border: 1px solid var(--line, #d7dced); border-radius: 12px; font-family: 'Public Sans Variable', sans-serif; } .ds-private-idea > span { width: 23px; height: 23px; display: grid; place-items: center; color: white; background: var(--blue, #1946d8); border-radius: 50%; font-size: 10px; font-weight: 800; } .ds-private-idea p { margin: 1px 0; font-size: 13px; line-height: 1.45; } .ds-private-idea button { width: 30px; height: 30px; border: 0; border-radius: 8px; color: var(--muted, #60677e); background: transparent; font-size: 20px; cursor: pointer; } .ds-private-idea button:hover { background: rgba(23,26,44,.08); } .ds-private-idea button:focus-visible { outline: 3px solid #38c7ff; outline-offset: 3px; }"
+    },
+    {
+      "name": "Privacy Seal",
+      "kind": "custom",
+      "description": "The explicit boundary marker for content that has not left the participant's device.",
+      "html": "<aside class=\"ds-privacy-seal\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"5\" y=\"10\" width=\"14\" height=\"11\" rx=\"2\"></rect><path d=\"M8 10V7a4 4 0 0 1 8 0v3\"></path></svg><strong>Private to you</strong><span>Ideas stay on this device until you choose to reveal them.</span></aside>",
+      "css": ".ds-privacy-seal { padding: 18px; display: grid; grid-template-columns: 28px 1fr; gap: 5px 10px; color: #0a684e; background: #e8fff5; border-radius: 12px; font-family: 'Public Sans Variable', sans-serif; } .ds-privacy-seal svg { width: 24px; height: 24px; grid-row: 1 / 3; fill: none; stroke: currentColor; stroke-width: 2; } .ds-privacy-seal strong { font-size: 13px; } .ds-privacy-seal span { color: #2d6f5d; font-size: 12px; line-height: 1.45; } .ds-privacy-seal:hover { box-shadow: inset 0 0 0 1px rgba(0,168,120,.18); } .ds-privacy-seal:focus-visible { outline: 3px solid #38c7ff; outline-offset: 3px; }"
+    },
+    {
+      "name": "Registration Board",
+      "kind": "custom",
+      "description": "The signature warm-paper decision surface with press chrome, a phase band, and aligned idea notes.",
+      "html": "<section class=\"ds-registration-board\"><i class=\"ds-register-cross\"></i><header>Release direction <small><b></b> 5 here</small></header><div class=\"ds-phase-band\"><strong>3</strong><span>Find patterns</span><em>08:42</em></div><main><article>Make it calmer</article><article>Keep the flow</article></main><footer>Illustrative session</footer></section>",
+      "css": ".ds-registration-board { width: 520px; min-height: 420px; position: relative; overflow: hidden; color: var(--ink, #171a2c); background: var(--paper, #fffdf8); border-radius: 3px; box-shadow: 0 28px 80px rgba(5,14,54,.35); transform: rotate(1.5deg); font-family: 'Public Sans Variable', sans-serif; } .ds-registration-board header { height: 54px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; color: white; background: var(--ink, #171a2c); font-size: 14px; font-weight: 750; } .ds-registration-board small { display: inline-flex; align-items: center; gap: 7px; color: #dce5ff; } .ds-registration-board small b { width: 8px; height: 8px; border-radius: 50%; background: var(--mint, #00a878); } .ds-phase-band { height: 78px; padding: 0 22px; display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 14px; color: white; background: var(--signal, #ff4f64); } .ds-phase-band strong { font: 780 44px/1 'Bricolage Grotesque Variable', sans-serif; } .ds-phase-band span { font: 720 21px/1 'Bricolage Grotesque Variable', sans-serif; } .ds-phase-band em { font-style: normal; } .ds-registration-board main { min-height: 245px; padding: 55px 52px; display: flex; justify-content: space-between; background-image: radial-gradient(#c4cada 1px, transparent 1px); background-size: 18px 18px; } .ds-registration-board article { width: 150px; min-height: 58px; padding: 13px; display: grid; place-items: center; text-align: center; background: #ff8a98; box-shadow: 0 7px 14px rgba(23,26,44,.13); font: 650 14px/1.25 'Bricolage Grotesque Variable', sans-serif; transform: rotate(-2deg); transition: transform 180ms cubic-bezier(.16,1,.3,1); } .ds-registration-board article:last-child { background: var(--yellow, #ffc53d); transform: rotate(2deg); } .ds-registration-board article:hover { transform: translateY(-3px) rotate(0); } .ds-registration-board footer { padding: 0 12px 8px; color: var(--muted, #60677e); text-align: right; font-size: 10px; } .ds-register-cross { width: 24px; height: 24px; position: absolute; left: 8px; top: 141px; z-index: 2; } .ds-register-cross::before, .ds-register-cross::after { content: ''; position: absolute; background: var(--signal, #ff4f64); } .ds-register-cross::before { left: 11px; width: 2px; height: 24px; } .ds-register-cross::after { top: 11px; width: 24px; height: 2px; } .ds-registration-board:focus-visible { outline: 3px solid #38c7ff; outline-offset: 3px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Registration Table",
+    "overview": "Impeccable Board feels like a screen-printing workbench where separate impressions lock into one legible result. Cobalt surrounds clean paper; coral, yellow, and mint arrive as purposeful spot inks; registration crosses and slightly displaced labels make alignment visible without turning the interface into decoration.\n\nThe system is cool, direct, and playful, but never noisy. Dense workflow chrome stays precise and dark while writing, voting, and commitment happen on warm paper. It refuses the generic dashboard and card grid: hierarchy comes from bands, ruled lists, clipped labels, and a visible five-pass progression from private thought to public decision.",
+    "keyCharacteristics": [
+      "Cobalt workbench framing warm paper decision surfaces.",
+      "Bricolage Grotesque for expressive headings; Public Sans for operational clarity.",
+      "Coral, yellow, and mint used as phase signals rather than ambient decoration.",
+      "Registration crosses, ink bands, ruled rows, and slight rotation create the print-shop signature.",
+      "Keyboard-visible controls and structured workflow representations remain first-class."
+    ],
+    "rules": [
+      { "name": "The Spot Ink Rule", "body": "Coral, yellow, and mint communicate a phase, state, or selected object; they do not become decorative background noise.", "section": "colors" },
+      { "name": "The Paper-on-Workbench Rule", "body": "Important thinking surfaces sit as warm paper against cobalt or precise dark chrome, preserving a clear boundary between workspace and decision material.", "section": "colors" },
+      { "name": "The Two-Voice Rule", "body": "Use Bricolage Grotesque for ideas, outcomes, and major orientation; use Public Sans for controls, status, and explanation.", "section": "typography" },
+      { "name": "The Outcome-First Rule", "body": "The canvas may dominate spatially, but the current pass and the emerging decision must remain visibly structured outside it.", "section": "layout" },
+      { "name": "The Lifted Paper Rule", "body": "Use shadow only when a paper object separates from its bench or a control responds to interaction; ordinary workflow containers remain ruled and flat.", "section": "elevation" },
+      { "name": "The Paper Is Not a Card Rule", "body": "Do not turn decision content into a uniform grid of floating rounded rectangles; use sheets, bands, rows, and the canvas itself.", "section": "shapes" }
+    ],
+    "dos": [
+      "Do frame consequential writing and decisions as warm paper on a cobalt or dark workbench.",
+      "Do keep the five passes visible and give the current pass one unmistakable spot-ink signal.",
+      "Do use registration crosses, ruled rows, clipped labels, and slight controlled rotation to reinforce the print-table world.",
+      "Do preserve a keyboard-operable structured representation of every phase, vote, decision, and action outside the canvas.",
+      "Do keep private-state boundaries explicit in both language and surface treatment."
+    ],
+    "donts": [
+      "Don't replace the registration-table grammar with a generic dashboard, KPI tiles, or a uniform card grid.",
+      "Don't scatter coral, yellow, and mint decoratively; each spot ink must carry state or workflow meaning.",
+      "Don't soften every surface into the same large radius or shadow treatment.",
+      "Don't let playful print details obscure operational labels, focus visibility, or privacy truth.",
+      "Don't imply testimonials, usage metrics, or commercial proof that the product does not have."
+    ]
+  }
+}
