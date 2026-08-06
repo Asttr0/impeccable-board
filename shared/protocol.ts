@@ -30,6 +30,28 @@ export interface ActionItem {
   sourceElementIds: string[];
 }
 
+export type RecipePhase = "private-input" | "reveal" | "cluster" | "vote" | "commit";
+
+export type OutcomeFieldId = "decision" | "rationale" | "dissent" | "actions";
+
+export interface RecipeOutcomeField {
+  id: OutcomeFieldId;
+  label: string;
+  placeholder: string;
+  required: boolean;
+}
+
+export interface DecisionRecipe {
+  schemaVersion: 1;
+  id: string;
+  name: string;
+  description: string;
+  questionPrompt: string;
+  voteCount: number;
+  phaseGuidance: Record<RecipePhase, string>;
+  outcomeFields: RecipeOutcomeField[];
+}
+
 export interface DecisionRecord {
   question: string;
   decision: string;
@@ -49,6 +71,7 @@ export interface SessionState {
   decision: DecisionRecord;
   submittedVotes: Record<string, string[]>;
   votesRevealed: boolean;
+  recipe?: DecisionRecipe;
 }
 
 export interface PresenceState {

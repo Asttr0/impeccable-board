@@ -1,4 +1,4 @@
-import type { SessionPhase, SessionState } from "../../shared/protocol";
+import type { DecisionRecipe, SessionPhase, SessionState } from "../../shared/protocol";
 
 export const phases: Array<{ id: SessionPhase; label: string; short: string }> = [
   { id: "private-input", label: "Think privately", short: "Think" },
@@ -8,7 +8,7 @@ export const phases: Array<{ id: SessionPhase; label: string; short: string }> =
   { id: "commit", label: "Commit the outcome", short: "Commit" }
 ];
 
-export function createSession(question: string): SessionState {
+export function createSession(question: string, recipe?: DecisionRecipe): SessionState {
   return {
     schemaVersion: 1,
     phase: "lobby",
@@ -23,7 +23,8 @@ export function createSession(question: string): SessionState {
       actions: []
     },
     submittedVotes: {},
-    votesRevealed: false
+    votesRevealed: false,
+    recipe
   };
 }
 
