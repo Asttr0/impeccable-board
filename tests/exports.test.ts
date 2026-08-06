@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SessionState } from "../shared/protocol";
-import { actionIssue, githubIssueBundle, linearMarkdown } from "../src/lib/exports";
+import { actionIssue, excalidrawExportDocument, exportBundle, githubIssueBundle, linearMarkdown } from "../src/lib/exports";
 import { createSession } from "../src/lib/session";
 
 function finalizedSession(): SessionState {
@@ -39,5 +39,15 @@ describe("integration-free decision exports", () => {
     const issue = actionIssue(session.decision.actions[0], session);
     expect(issue.title).toBe("Publish the rollout checklist");
     expect(linearMarkdown(session)).toContain("Source canvas elements:** `note-a`, `frame-risk`");
+  });
+
+  it("marks encrypted attachments as referenced and never embeds bytes", () => {
+    const session = { ...finalizedSession(), attachments: [{ id: "file-1", name: "diagram.png", mimeType: "image/png", size: 1200, ciphertextSize: 1229, createdAt: 1, storage: "referenced" as const, embeddedInExcalidraw: false as const }] };
+    const bundle = exportBundle("room-1", session, []);
+    const excalidraw = excalidrawExportDocument(session, [], "https://board.example");
+    expect(bundle.attachments).toMatchObject({ mode: "referenced", includedInExport: false, items: [{ id: "file-1" }] });
+    expect(excalidraw.files).toEqual({});
+    expect(excalidraw.impeccableBoard.attachmentExport).toMatchObject({ mode: "referenced", includedInExport: false });
+    expect(JSON.stringify(excalidraw)).not.toContain("data:image/png;base64");
   });
 });

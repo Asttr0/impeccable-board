@@ -1,4 +1,4 @@
-import type { ActionItem, ExportBundle, SessionState } from "../../shared/protocol";
+import type { ActionItem, AttachmentExportManifest, ExportBundle, SessionState } from "../../shared/protocol";
 
 export interface PortableIssue {
   title: string;
@@ -18,7 +18,8 @@ function actionLine(action: ActionItem): string {
 
 export function decisionMarkdown(session: SessionState): string {
   const record = session.decision;
-  return `# ${record.question}\n\n## Decision\n${record.decision}\n\n## Rationale\n${record.rationale}\n\n## Risks or dissent\n${record.dissent || "None recorded."}\n\n## Actions\n${record.actions.map(actionLine).join("\n") || "No actions recorded."}\n`;
+  const attachments = session.attachments ?? [];
+  return `# ${record.question}\n\n## Decision\n${record.decision}\n\n## Rationale\n${record.rationale}\n\n## Risks or dissent\n${record.dissent || "None recorded."}\n\n## Actions\n${record.actions.map(actionLine).join("\n") || "No actions recorded."}\n\n## Attachments\n${attachments.map((item) => `- ${item.name} (${item.mimeType}, ${item.size} bytes) — encrypted reference; not embedded in this export`).join("\n") || "No attachments recorded."}\n`;
 }
 
 export function actionIssue(action: ActionItem, session: SessionState): PortableIssue {
@@ -49,5 +50,26 @@ export function linearMarkdown(session: SessionState): string {
 }
 
 export function exportBundle(roomId: string, session: SessionState, scene: unknown[]): ExportBundle {
-  return { schemaVersion: 1, exportedAt: Date.now(), roomId, session, scene };
+  return { schemaVersion: 1, exportedAt: Date.now(), roomId, session, scene, attachments: attachmentExportManifest(session) };
+}
+
+export function attachmentExportManifest(session: SessionState): AttachmentExportManifest {
+  return {
+    mode: "referenced",
+    includedInExport: false,
+    note: "Attachment ciphertext remains on the room server and requires an active room link and encryption key. No attachment bytes are embedded in this file.",
+    items: [...(session.attachments ?? [])]
+  };
+}
+
+export function excalidrawExportDocument(session: SessionState, elements: unknown[], source: string) {
+  return {
+    type: "excalidraw",
+    version: 2,
+    source,
+    elements,
+    appState: {},
+    files: {},
+    impeccableBoard: { attachmentExport: attachmentExportManifest(session) }
+  };
 }

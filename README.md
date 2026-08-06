@@ -45,13 +45,26 @@ docker compose up --build
 
 Persist `/data`, terminate TLS at a trusted reverse proxy, and back up the volume as part of normal operations.
 
+### Attachment limits
+
+Encrypted image and file attachments are optional and need no extra service. Configure their abuse limits with environment variables:
+
+| Variable | Default | Meaning |
+| --- | ---: | --- |
+| `ATTACHMENT_MAX_FILE_BYTES` | `10485760` | Maximum plaintext file size, plus a fixed 29-byte encrypted-envelope overhead on the wire. |
+| `ATTACHMENT_MAX_ROOM_BYTES` | `104857600` | Maximum ciphertext bytes stored for one room. |
+| `ATTACHMENT_MAX_FILES_PER_ROOM` | `50` | Maximum attachment records per room. |
+| `ATTACHMENT_UPLOADS_PER_MINUTE` | `20` | Upload attempts allowed per source address and room each minute. |
+
+Files are encrypted with the room key before upload and decrypted only in a member's browser. The server stores the opaque envelope, MIME type, ciphertext byte count, and operational timestamps; file names remain inside encrypted session state. Room deletion and expiry cascade to attachment blobs. See [`docs/encrypted-attachments.md`](docs/encrypted-attachments.md).
+
 ## Threat model
 
 Room keys live in URL fragments and are not included in the initial HTTP request. The server authorizes role capabilities but stores only their hashes. See [SECURITY.md](SECURITY.md) for guarantees and limitations.
 
 ## Exports
 
-Finalized rooms export Markdown, versioned JSON, `.excalidraw`, PNG, SVG, a GitHub-issue bundle, and Linear-compatible Markdown. Each action can be linked to the current canvas selection and exported as an individual issue body. Structured exports retain the question, decision, rationale, dissent, vote summary, action owners, due dates, and canvas element references. All integration exports run in the browser and work without tokens or server configuration.
+Finalized rooms export Markdown, versioned JSON, `.excalidraw`, PNG, SVG, a GitHub-issue bundle, and Linear-compatible Markdown. Each action can be linked to the current canvas selection and exported as an individual issue body. Structured exports retain the question, decision, rationale, dissent, vote summary, action owners, due dates, canvas element references, and an attachment manifest. Attachment bytes are intentionally not embedded: JSON and Excalidraw files mark them as encrypted references that still require the room link and key. All integration exports run in the browser and work without tokens or server configuration.
 
 ## Accessibility
 

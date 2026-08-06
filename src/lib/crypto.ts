@@ -25,6 +25,46 @@ async function importKey(encoded: string): Promise<CryptoKey> {
   return crypto.subtle.importKey("raw", base64ToBytes(encoded).buffer, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
+function attachmentAad(roomId: string, attachmentId: string, mimeType: string): Uint8Array<ArrayBuffer> {
+  return encoder.encode(`attachment:v1:${roomId}:${attachmentId}:${mimeType}`);
+}
+
+export async function encryptAttachment(
+  roomId: string,
+  roomKey: string,
+  attachmentId: string,
+  mimeType: string,
+  cleartext: ArrayBuffer
+): Promise<Uint8Array<ArrayBuffer>> {
+  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv: nonce, additionalData: attachmentAad(roomId, attachmentId, mimeType) },
+    await importKey(roomKey),
+    cleartext
+  ));
+  const envelope = new Uint8Array(1 + nonce.length + ciphertext.length);
+  envelope[0] = 1;
+  envelope.set(nonce, 1);
+  envelope.set(ciphertext, 13);
+  return envelope;
+}
+
+export async function decryptAttachment(
+  roomId: string,
+  roomKey: string,
+  attachmentId: string,
+  mimeType: string,
+  envelope: ArrayBuffer
+): Promise<ArrayBuffer> {
+  const bytes = new Uint8Array(envelope);
+  if (bytes.length < 30 || bytes[0] !== 1) throw new Error("Unsupported encrypted attachment envelope.");
+  return crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: bytes.slice(1, 13), additionalData: attachmentAad(roomId, attachmentId, mimeType) },
+    await importKey(roomKey),
+    bytes.slice(13)
+  );
+}
+
 export async function encryptPayload(
   roomId: string,
   roomKey: string,
