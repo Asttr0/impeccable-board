@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight, Check, ChevronDown, Clock3, Download, Eye, EyeOff, FileJson, FileText,
-  LockKeyhole, Menu, Plus, Radio, ShieldCheck, Signal, Trash2, UsersRound, Wifi, WifiOff, X
+  ArrowRight, Check, Copy, Download, Eye, EyeOff, FileJson, FileText, Github, Link2,
+  ListTree, LockKeyhole, Menu, Plus, Radio, ShieldCheck, Signal, Trash2, UsersRound, Wifi, WifiOff, X
 } from "lucide-react";
 import { Excalidraw, convertToExcalidrawElements, exportToBlob, exportToSvg } from "@excalidraw/excalidraw";
-import type { ActionItem, ExportBundle, PresenceState, RoomRole, SessionPhase, SessionState } from "../../shared/protocol";
+import type { ActionItem, PresenceState, RoomRole, SessionPhase, SessionState } from "../../shared/protocol";
 import { parseRoomSecrets } from "../lib/crypto";
+import { actionIssue, decisionMarkdown, exportBundle, githubIssueBundle, linearMarkdown } from "../lib/exports";
 import { changedElements, reconcileElements } from "../lib/reconcile";
+import { parseRecipe, recipeField } from "../lib/recipes";
 import { createSession, nextPhase, phases, summarizeVotes } from "../lib/session";
 import { RoomSocket, type DecryptedEvent } from "../lib/socket";
 import { Brand } from "./Brand";
+import { StructuredBoard } from "./StructuredBoard";
 
 const palette = ["#ff4f64", "#ffc53d", "#00a878", "#2a63ff", "#8557d3", "#df6b20", "#008fa8", "#c53a9d"];
 
@@ -24,7 +27,10 @@ export function Room({ roomId }: { roomId: string }) {
   const [queued, setQueued] = useState(0);
   const [error, setError] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(true);
+  const [structuredOpen, setStructuredOpen] = useState(false);
   const [session, setSession] = useState<SessionState | null>(null);
+  const [sceneElements, setSceneElements] = useState<any[]>([]);
+  const [remoteNotice, setRemoteNotice] = useState("");
   const [presence, setPresence] = useState<Record<string, PresenceState>>({});
   const [ideas, setIdeas] = useState<PrivateIdea[]>(() => {
     try { return JSON.parse(localStorage.getItem(`impeccable-board:ideas:${roomId}`) ?? "[]") as PrivateIdea[]; }
@@ -38,6 +44,7 @@ export function Room({ roomId }: { roomId: string }) {
   const elementsRef = useRef<any[]>([]);
   const versionsRef = useRef(new Map<string, string>());
   const applyingRemote = useRef(false);
+  const remoteNoticeTimer = useRef<number>();
 
   const send = useCallback(async (channel: "scene" | "session" | "control" | "presence", payload: unknown) => {
     await socketRef.current?.send(channel, payload);
@@ -49,9 +56,12 @@ export function Room({ roomId }: { roomId: string }) {
       if (patch.type !== "scene-patch") return;
       const reconciled = reconcileElements(elementsRef.current, patch.elements);
       elementsRef.current = reconciled;
+      setSceneElements(reconciled);
       for (const element of reconciled) versionsRef.current.set(element.id, `${element.version ?? 0}:${element.versionNonce ?? 0}:${Boolean(element.isDeleted)}`);
       applyingRemote.current = true;
       apiRef.current?.updateScene({ elements: reconciled });
+      if (remoteNoticeTimer.current) window.clearTimeout(remoteNoticeTimer.current);
+      remoteNoticeTimer.current = window.setTimeout(() => setRemoteNotice(`The board received remote updates at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`), 650);
       queueMicrotask(() => { applyingRemote.current = false; });
       return;
     }
@@ -71,6 +81,8 @@ export function Room({ roomId }: { roomId: string }) {
       setPresence((current) => ({ ...current, [person.clientId]: person }));
     }
   }, []);
+
+  useEffect(() => () => { if (remoteNoticeTimer.current) window.clearTimeout(remoteNoticeTimer.current); }, []);
 
   useEffect(() => {
     if (!secrets) return;
@@ -106,9 +118,18 @@ export function Room({ roomId }: { roomId: string }) {
 
   useEffect(() => {
     if (!joined || role !== "facilitator" || session) return;
-    const question = sessionStorage.getItem(`impeccable-board:draft:${roomId}`);
-    if (!question) return;
-    const initial = createSession(question);
+    const draft = sessionStorage.getItem(`impeccable-board:draft:${roomId}`);
+    if (!draft) return;
+    let question = draft;
+    let recipe;
+    try {
+      const parsed = JSON.parse(draft) as { question?: unknown; recipe?: unknown };
+      if (typeof parsed.question === "string") question = parsed.question;
+      if (parsed.recipe) recipe = parseRecipe(parsed.recipe);
+    } catch {
+      // Legacy MVP drafts stored the question as plain text.
+    }
+    const initial = createSession(question, recipe);
     setSession(initial);
     void send("control", { type: "session-state", state: initial });
     sessionStorage.removeItem(`impeccable-board:draft:${roomId}`);
@@ -125,6 +146,7 @@ export function Room({ roomId }: { roomId: string }) {
 
   const onSceneChange = useCallback((elements: readonly any[]) => {
     elementsRef.current = [...elements];
+    setSceneElements([...elements]);
     if (applyingRemote.current || role === "viewer") return;
     const patch = changedElements(versionsRef.current, elements);
     if (patch.length) void send("scene", { type: "scene-patch", elements: patch });
@@ -198,6 +220,9 @@ export function Room({ roomId }: { roomId: string }) {
           {Object.keys(presence).length > 4 && <span className="presence__more">+{Object.keys(presence).length - 4}</span>}
         </div>
         <span className={`role-chip role-chip--${role}`}>{role === "facilitator" ? <ShieldCheck size={15} /> : role === "editor" ? <UsersRound size={15} /> : <Eye size={15} />}{role}</span>
+        <button className={`icon-button structured-toggle ${structuredOpen ? "is-active" : ""}`} onClick={() => setStructuredOpen((open) => !open)} aria-label={structuredOpen ? "Show visual canvas" : "Show structured board view"} aria-pressed={structuredOpen}>
+          <ListTree size={20} />
+        </button>
         <button className="icon-button drawer-toggle" onClick={() => setDrawerOpen((open) => !open)} aria-label={drawerOpen ? "Hide session panel" : "Show session panel"}>
           {drawerOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
@@ -206,16 +231,19 @@ export function Room({ roomId }: { roomId: string }) {
       <PhaseBar session={activeSession} role={role} onAdvance={() => { const next = nextPhase(activeSession.phase); if (next) void setPhase(next); }} />
 
       <div className={`room-workspace ${drawerOpen ? "room-workspace--drawer" : ""}`}>
-        <section className="canvas-wrap" aria-label="Shared whiteboard canvas">
+        <section className={`canvas-wrap ${structuredOpen ? "canvas-wrap--structured" : ""}`} aria-label={structuredOpen ? "Structured shared whiteboard" : "Shared whiteboard canvas"}>
           {activeSession.phase === "private-input" && <div className="canvas-private-veil"><LockKeyhole size={22} /><span>Shared canvas paused</span><small>Your ideas stay in the private tray.</small></div>}
-          <Excalidraw
-            excalidrawAPI={(api) => { apiRef.current = api; }}
-            onChange={onSceneChange}
-            viewModeEnabled={!canEdit || activeSession.phase === "private-input"}
-            theme="light"
-            name="Impeccable Board"
-            UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false } }}
-          />
+          <div className="canvas-engine" aria-hidden={structuredOpen}>
+            <Excalidraw
+              excalidrawAPI={(api) => { apiRef.current = api; }}
+              onChange={onSceneChange}
+              viewModeEnabled={!canEdit || activeSession.phase === "private-input"}
+              theme="light"
+              name="Impeccable Board"
+              UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false } }}
+            />
+          </div>
+          {structuredOpen && <StructuredBoard elements={sceneElements} api={apiRef.current} readOnly={!canEdit || activeSession.phase === "private-input"} phase={activeSession.phase} voteCount={activeSession.recipe?.voteCount ?? 3} />}
           <div className="canvas-register canvas-register--top" aria-hidden="true" />
           <div className="canvas-register canvas-register--bottom" aria-hidden="true" />
         </section>
@@ -230,7 +258,7 @@ export function Room({ roomId }: { roomId: string }) {
             setIdeas={setIdeas}
             revealIdeas={revealIdeas}
             api={apiRef.current}
-            elements={elementsRef.current}
+            elements={sceneElements}
             send={send}
             updateSession={updateSession}
             recordLocalVote={recordLocalVote}
@@ -239,7 +267,7 @@ export function Room({ roomId }: { roomId: string }) {
         )}
       </div>
       {error && <div className="error-toast" role="alert">{error}<button onClick={() => setError("")} aria-label="Dismiss error"><X size={16} /></button></div>}
-      <p className="sr-only" aria-live="polite">Session phase: {activeSession.phase}. Connection: {status}.</p>
+      <p className="sr-only" aria-live="polite">Session phase: {activeSession.phase}. Connection: {status}. {remoteNotice}</p>
     </main>
   );
 }
@@ -320,7 +348,7 @@ function OutcomeDrawer(props: DrawerProps) {
     <aside className={`outcome-drawer phase-${session.phase}`} aria-label="Session panel">
       <div className="drawer-heading">
         <h2>{phaseTitle(session.phase)}</h2>
-        <p>{phaseDescription(session.phase)}</p>
+        <p>{session.recipe && session.phase !== "lobby" && session.phase !== "closed" ? session.recipe.phaseGuidance[session.phase] : phaseDescription(session.phase)}</p>
       </div>
       {session.phase === "lobby" && <LobbyPanel role={props.role} />}
       {session.phase === "private-input" && <PrivatePanel ideas={props.ideas} setIdeas={props.setIdeas} />}
@@ -381,9 +409,10 @@ function ClusterPanel() {
 function VotePanel({ clientId, session, api, elements, send, recordLocalVote }: DrawerProps) {
   const [selected, setSelected] = useState<string[]>(session.submittedVotes[clientId] ?? []);
   const submitted = Boolean(session.submittedVotes[clientId]);
+  const voteCount = session.recipe?.voteCount ?? 3;
   function captureSelection() {
     const ids = Object.keys(api?.getAppState().selectedElementIds ?? {});
-    setSelected(ids.slice(0, 3));
+    setSelected(ids.slice(0, voteCount));
   }
   async function submit() {
     recordLocalVote(selected);
@@ -391,11 +420,11 @@ function VotePanel({ clientId, session, api, elements, send, recordLocalVote }: 
   }
   return (
     <div className="drawer-body vote-panel">
-      <div className="vote-counter"><strong>{selected.length}</strong><span>of 3 votes placed</span></div>
-      <p>Select up to three objects on the canvas, then add that selection to your ballot.</p>
-      <button className="button button--ink button--wide" onClick={captureSelection} disabled={submitted}>Use canvas selection</button>
+      <div className="vote-counter"><strong>{selected.length}</strong><span>of {voteCount} votes placed</span></div>
+      <p>Select up to {voteCount} objects on the canvas, then add that selection to your ballot.</p>
+      <button className="button button--ink button--wide" onClick={captureSelection} disabled={submitted}>Use current selection</button>
       <div className="ballot">
-        {selected.map((id) => <div key={id}><span className="vote-dot" /><span>{elementLabel(elements.find((element) => element.id === id))}</span><button onClick={() => setSelected((current) => current.filter((item) => item !== id))} disabled={submitted}><X size={15} /></button></div>)}
+        {selected.map((id) => <div key={id}><span className="vote-dot" /><span>{elementLabel(elements.find((element) => element.id === id), elements)}</span><button onClick={() => setSelected((current) => current.filter((item) => item !== id))} disabled={submitted}><X size={15} /></button></div>)}
         {!selected.length && <span className="empty-copy">Your ballot is empty.</span>}
       </div>
       <button className="button button--signal button--wide" onClick={() => void submit()} disabled={!selected.length || submitted}>{submitted ? <><Check size={18} /> Ballot submitted</> : "Submit private ballot"}</button>
@@ -404,9 +433,13 @@ function VotePanel({ clientId, session, api, elements, send, recordLocalVote }: 
   );
 }
 
-function CommitPanel({ roomId, role, session, elements, updateSession, setPhase }: DrawerProps) {
+function CommitPanel({ roomId, role, session, elements, api, updateSession, setPhase }: DrawerProps) {
   const decision = session.decision;
   const editable = role !== "viewer" && session.phase !== "closed";
+  const decisionField = recipeField(session.recipe, "decision");
+  const rationaleField = recipeField(session.recipe, "rationale");
+  const dissentField = recipeField(session.recipe, "dissent");
+  const actionsField = recipeField(session.recipe, "actions");
   function update(field: keyof typeof decision, value: unknown) {
     updateSession({ ...session, decision: { ...decision, [field]: value } });
   }
@@ -414,20 +447,21 @@ function CommitPanel({ roomId, role, session, elements, updateSession, setPhase 
     const action: ActionItem = { id: crypto.randomUUID(), description: "", owner: "", dueDate: "", status: "open", sourceElementIds: [] };
     update("actions", [...decision.actions, action]);
   }
-  function updateAction(id: string, field: keyof ActionItem, value: string) {
+  function updateAction(id: string, field: keyof ActionItem, value: string | string[]) {
     update("actions", decision.actions.map((action) => action.id === id ? { ...action, [field]: value } : action));
   }
+  const requiredComplete = [decisionField, rationaleField, dissentField].every((field) => !field.required || String(decision[field.id]).trim());
   return (
     <div className="drawer-body commit-panel">
       {session.votesRevealed && Object.keys(decision.voteSummary).length > 0 && <VoteResults summary={decision.voteSummary} elements={elements} />}
-      <label>Decision<textarea value={decision.decision} onChange={(event) => update("decision", event.target.value)} disabled={!editable} placeholder="We will…" rows={3} /></label>
-      <label>Rationale<textarea value={decision.rationale} onChange={(event) => update("rationale", event.target.value)} disabled={!editable} placeholder="Because…" rows={3} /></label>
-      <label>Risks or dissent<textarea value={decision.dissent} onChange={(event) => update("dissent", event.target.value)} disabled={!editable} placeholder="We still need to watch…" rows={2} /></label>
-      <div className="actions-heading"><strong>Actions</strong>{editable && <button onClick={addAction}><Plus size={16} /> Add</button>}</div>
+      <label>{decisionField.label}{decisionField.required && <span aria-label="required"> *</span>}<textarea value={decision.decision} onChange={(event) => update("decision", event.target.value)} disabled={!editable} placeholder={decisionField.placeholder} rows={3} /></label>
+      <label>{rationaleField.label}{rationaleField.required && <span aria-label="required"> *</span>}<textarea value={decision.rationale} onChange={(event) => update("rationale", event.target.value)} disabled={!editable} placeholder={rationaleField.placeholder} rows={3} /></label>
+      <label>{dissentField.label}{dissentField.required && <span aria-label="required"> *</span>}<textarea value={decision.dissent} onChange={(event) => update("dissent", event.target.value)} disabled={!editable} placeholder={dissentField.placeholder} rows={2} /></label>
+      <div className="actions-heading"><strong>{actionsField.label}</strong>{editable && <button onClick={addAction}><Plus size={16} /> Add</button>}</div>
       <div className="action-list">
-        {decision.actions.map((action) => <div className="action-row" key={action.id}><input aria-label="Action description" value={action.description} onChange={(event) => updateAction(action.id, "description", event.target.value)} disabled={!editable} placeholder="Next step" /><input aria-label="Action owner" value={action.owner} onChange={(event) => updateAction(action.id, "owner", event.target.value)} disabled={!editable} placeholder="Owner" /><input aria-label="Due date" type="date" value={action.dueDate} onChange={(event) => updateAction(action.id, "dueDate", event.target.value)} disabled={!editable} /></div>)}
+        {decision.actions.map((action) => <div className="action-row" key={action.id}><input aria-label="Action description" value={action.description} onChange={(event) => updateAction(action.id, "description", event.target.value)} disabled={!editable} placeholder={actionsField.placeholder} /><input aria-label="Action owner" value={action.owner} onChange={(event) => updateAction(action.id, "owner", event.target.value)} disabled={!editable} placeholder="Owner" /><input aria-label="Due date" type="date" value={action.dueDate} onChange={(event) => updateAction(action.id, "dueDate", event.target.value)} disabled={!editable} /><button className="action-link" type="button" disabled={!editable} onClick={() => updateAction(action.id, "sourceElementIds", Object.keys(api?.getAppState().selectedElementIds ?? {}))}><Link2 size={14} /> {action.sourceElementIds.length ? `${action.sourceElementIds.length} linked` : "Link selection"}</button></div>)}
       </div>
-      {role === "facilitator" && session.phase === "commit" && <button className="button button--signal button--wide" onClick={() => void setPhase("closed")} disabled={!decision.decision.trim() || !decision.rationale.trim()}><LockKeyhole size={18} /> Finalize decision</button>}
+      {role === "facilitator" && session.phase === "commit" && <button className="button button--signal button--wide" onClick={() => void setPhase("closed")} disabled={!requiredComplete}><LockKeyhole size={18} /> Finalize decision</button>}
       {session.phase === "closed" && <ExportActions roomId={roomId} session={session} elements={elements} />}
     </div>
   );
@@ -435,16 +469,12 @@ function CommitPanel({ roomId, role, session, elements, updateSession, setPhase 
 
 function VoteResults({ summary, elements }: { summary: Record<string, number>; elements: any[] }) {
   const results = Object.entries(summary).sort((a, b) => b[1] - a[1]);
-  return <section className="vote-results"><h3>Voting signal</h3>{results.map(([id, count], index) => <div key={id}><span className={`result-rank result-rank--${index + 1}`}>{index + 1}</span><strong>{elementLabel(elements.find((element) => element.id === id))}</strong><b>{count}</b></div>)}</section>;
+  return <section className="vote-results"><h3>Voting signal</h3>{results.map(([id, count], index) => <div key={id}><span className={`result-rank result-rank--${index + 1}`}>{index + 1}</span><strong>{elementLabel(elements.find((element) => element.id === id), elements)}</strong><b>{count}</b></div>)}</section>;
 }
 
 function ExportActions({ roomId, session, elements }: { roomId: string; session: SessionState; elements: any[] }) {
-  const bundle: ExportBundle = { schemaVersion: 1, exportedAt: Date.now(), roomId, session, scene: elements };
+  const bundle = exportBundle(roomId, session, elements);
   function download(name: string, blob: Blob) { const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
-  function markdown() {
-    const record = session.decision;
-    return `# ${record.question}\n\n## Decision\n${record.decision}\n\n## Rationale\n${record.rationale}\n\n## Risks or dissent\n${record.dissent || "None recorded."}\n\n## Actions\n${record.actions.map((action) => `- [${action.status === "done" ? "x" : " "}] ${action.description} — ${action.owner || "Unassigned"}${action.dueDate ? `, due ${action.dueDate}` : ""}`).join("\n") || "No actions recorded."}\n`;
-  }
   async function image(kind: "png" | "svg") {
     const appState = { exportWithDarkMode: false, exportBackground: true } as any;
     if (kind === "png") download("impeccable-board.png", await exportToBlob({ elements, appState, files: null, mimeType: "image/png" }));
@@ -453,11 +483,13 @@ function ExportActions({ roomId, session, elements }: { roomId: string; session:
   return (
     <section className="exports"><h3>Take the outcome with you.</h3><div>
       <button onClick={() => download("decision.json", new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" }))}><FileJson size={18} /> JSON</button>
-      <button onClick={() => download("decision.md", new Blob([markdown()], { type: "text/markdown" }))}><FileText size={18} /> Markdown</button>
+      <button onClick={() => download("decision.md", new Blob([decisionMarkdown(session)], { type: "text/markdown" }))}><FileText size={18} /> Markdown</button>
+      <button onClick={() => download("github-issues.json", new Blob([JSON.stringify(githubIssueBundle(roomId, session), null, 2)], { type: "application/json" }))}><Github size={18} /> GitHub issues</button>
+      <button onClick={() => download("linear-actions.md", new Blob([linearMarkdown(session)], { type: "text/markdown" }))}><FileText size={18} /> Linear Markdown</button>
       <button onClick={() => download("board.excalidraw", new Blob([JSON.stringify({ type: "excalidraw", version: 2, source: location.origin, elements, appState: {}, files: {} }, null, 2)], { type: "application/json" }))}><Download size={18} /> Excalidraw</button>
       <button onClick={() => void image("png")}><Download size={18} /> PNG</button>
       <button onClick={() => void image("svg")}><Download size={18} /> SVG</button>
-    </div></section>
+    </div>{session.decision.actions.length > 0 && <details className="issue-handoffs"><summary>Copy individual action issues</summary>{session.decision.actions.map((action) => { const issue = actionIssue(action, session); return <div key={action.id}><span>{issue.title}</span><button onClick={() => void navigator.clipboard.writeText(issue.body)}><Copy size={14} /> Copy body</button></div>; })}</details>}</section>
   );
 }
 
@@ -465,4 +497,4 @@ function phaseTitle(phase: SessionPhase): string { return ({ lobby: "Gather the 
 function phaseDescription(phase: SessionPhase): string { return ({ lobby: "Start only when the people and the question are ready.", "private-input": "Write without watching anyone else. These ideas never leave this device.", reveal: "Publish deliberately. Unrevealed ideas remain yours alone.", cluster: "Move, name, connect and preserve the disagreements.", vote: "Select the ideas that best answer the room's question.", commit: "A decision without a reason disappears. Record both.", closed: "The board is now read-only and ready to export." })[phase]; }
 function hash(value: string): number { return [...value].reduce((total, char) => ((total << 5) - total) + char.charCodeAt(0), 0); }
 function initials(value: string): string { return value.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase(); }
-function elementLabel(element?: any): string { if (!element) return "Canvas object"; if (element.type === "text") return element.text?.slice(0, 48) || "Text"; return `${element.type?.[0]?.toUpperCase() ?? ""}${element.type?.slice(1) ?? "Canvas object"}`; }
+function elementLabel(element?: any, elements: any[] = []): string { if (!element) return "Canvas object"; if (element.type === "text") return element.text?.slice(0, 48) || "Text"; if (element.type === "rectangle" && String(element.id).startsWith("note-")) { const text = elements.find((candidate) => candidate.id === `text-${String(element.id).slice(5)}`); return text?.text?.slice(0, 48) || "Note"; } if (element.type === "frame") return element.name?.slice(0, 48) || "Cluster"; return `${element.type?.[0]?.toUpperCase() ?? ""}${element.type?.slice(1) ?? "Canvas object"}`; }

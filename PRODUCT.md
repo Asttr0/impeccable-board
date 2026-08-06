@@ -31,7 +31,9 @@ People join through facilitator, editor, or viewer capability links. Sessions pr
 - All self-hosted features remain free forever with no license keys, feature tiers, user limits, or proprietary hosted dependency.
 - Room content is encrypted in the browser; the server persists ciphertext and operational metadata only.
 - Private-phase ideas stay on their author's device until revealed.
-- Exports include Excalidraw, versioned JSON, Markdown, PNG, and SVG.
+- Exports include Excalidraw, versioned JSON, Markdown, PNG, SVG, GitHub-ready issue bodies, and Linear-compatible Markdown.
+- Blank rooms are the default; inert portable JSON recipes can optionally configure prompts, guidance, vote limits, and outcome fields.
+- A synchronized structured board exposes notes, frames, connectors, editing, selection, cluster movement, and voting outside the freeform canvas.
 - The first release uses capability links instead of accounts or recoverable passwords.
 - The application ships under AGPL-3.0 while preserving third-party licenses and notices.
 - The MVP excludes chat, calls, comments, AI, arbitrary embeds, workspaces, and a template marketplace.

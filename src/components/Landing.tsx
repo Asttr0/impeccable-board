@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, Clock3, Copy, Eye, LockKeyhole, ShieldCheck, Sparkles, UsersRound, X } from "lucide-react";
-import type { RoomCapabilities } from "../../shared/protocol";
+import { ArrowRight, Check, Clock3, Copy, Download, Eye, LockKeyhole, ShieldCheck, Sparkles, Upload, UsersRound, X } from "lucide-react";
+import type { DecisionRecipe, RecipePhase, RoomCapabilities } from "../../shared/protocol";
 import { createRoomKey, roomUrl } from "../lib/crypto";
+import { builtInRecipes, cloneRecipe, parseRecipe } from "../lib/recipes";
 import { Brand } from "./Brand";
 
 interface CreatedRoom {
@@ -18,6 +19,7 @@ export function Landing() {
   const [created, setCreated] = useState<CreatedRoom | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [recipe, setRecipe] = useState<DecisionRecipe | null>(null);
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
@@ -25,6 +27,7 @@ export function Landing() {
     setLoading(true);
     setError("");
     try {
+      const safeRecipe = recipe ? parseRecipe(recipe) : null;
       const response = await fetch("/api/rooms", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -33,7 +36,7 @@ export function Landing() {
       if (!response.ok) throw new Error("The room could not be created.");
       const result = await response.json() as Omit<CreatedRoom, "key" | "question">;
       const key = createRoomKey();
-      sessionStorage.setItem(`impeccable-board:draft:${result.roomId}`, question.trim());
+      sessionStorage.setItem(`impeccable-board:draft:${result.roomId}`, JSON.stringify({ question: question.trim(), recipe: safeRecipe }));
       setCreated({ ...result, key, question: question.trim() });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The room could not be created.");
@@ -72,6 +75,7 @@ export function Landing() {
               rows={3}
               autoFocus
             />
+            <RecipePicker recipe={recipe} setRecipe={setRecipe} question={question} setQuestion={setQuestion} />
             <div className="create-form__footer">
               <label className="expiry-select">
                 <Clock3 size={17} />
@@ -122,6 +126,116 @@ export function Landing() {
 
       {created && <ShareSheet room={created} onClose={() => setCreated(null)} />}
     </main>
+  );
+}
+
+const phaseLabels: Record<RecipePhase, string> = {
+  "private-input": "Think guidance",
+  reveal: "Reveal guidance",
+  cluster: "Cluster guidance",
+  vote: "Vote guidance",
+  commit: "Commit guidance"
+};
+
+function RecipePicker({ recipe, setRecipe, question, setQuestion }: {
+  recipe: DecisionRecipe | null;
+  setRecipe: (recipe: DecisionRecipe | null) => void;
+  question: string;
+  setQuestion: (question: string) => void;
+}) {
+  const [error, setError] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  function choose(id: string) {
+    if (!id) {
+      setRecipe(null);
+      setError("");
+      return;
+    }
+    const selected = builtInRecipes.find((candidate) => candidate.id === id);
+    if (!selected) return;
+    const next = cloneRecipe(selected);
+    setRecipe(next);
+    if (!question.trim()) setQuestion(next.questionPrompt);
+    setError("");
+  }
+
+  async function importFile(file: File | undefined) {
+    if (!file) return;
+    try {
+      if (file.size > 64 * 1024) throw new Error("Recipe files must be smaller than 64 KB.");
+      const next = parseRecipe(JSON.parse(await file.text()));
+      setRecipe(next);
+      if (!question.trim()) setQuestion(next.questionPrompt);
+      setError("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "That recipe could not be imported.");
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  function update(next: DecisionRecipe) {
+    try {
+      setRecipe(next);
+      setError("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The recipe could not be updated.");
+    }
+  }
+
+  function exportRecipe() {
+    if (!recipe) return;
+    const safe = parseRecipe(recipe);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(safe, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${safe.id || "decision-recipe"}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  return (
+    <section className="recipe-picker" aria-labelledby="recipe-title">
+      <div className="recipe-picker__top">
+        <div><strong id="recipe-title">Session recipe</strong><span>Blank is the simple default. Recipes only add editable guidance.</span></div>
+        <select value={recipe?.id ?? ""} onChange={(event) => choose(event.target.value)} aria-label="Choose a session recipe">
+          <option value="">Blank decision room</option>
+          {builtInRecipes.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
+          {recipe && !builtInRecipes.some((candidate) => candidate.id === recipe.id) && <option value={recipe.id}>{recipe.name}</option>}
+        </select>
+      </div>
+      <div className="recipe-picker__actions">
+        <button type="button" onClick={() => fileRef.current?.click()}><Upload size={15} /> Import JSON</button>
+        <input ref={fileRef} className="sr-only" type="file" accept="application/json,.json" onChange={(event) => void importFile(event.target.files?.[0])} />
+        {recipe && <button type="button" onClick={exportRecipe}><Download size={15} /> Export JSON</button>}
+      </div>
+      {recipe && (
+        <details className="recipe-editor">
+          <summary>Edit {recipe.name}</summary>
+          <div className="recipe-editor__grid">
+            <label>Name<input value={recipe.name} maxLength={80} onChange={(event) => update({ ...recipe, name: event.target.value })} /></label>
+            <label>Votes per person<input type="number" min={1} max={10} value={recipe.voteCount} onChange={(event) => update({ ...recipe, voteCount: Number(event.target.value) })} /></label>
+            <label className="recipe-editor__wide">Description<input value={recipe.description} maxLength={240} onChange={(event) => update({ ...recipe, description: event.target.value })} /></label>
+            <label className="recipe-editor__wide">Question prompt<textarea rows={2} value={recipe.questionPrompt} maxLength={240} onChange={(event) => update({ ...recipe, questionPrompt: event.target.value })} /></label>
+            {(Object.keys(phaseLabels) as RecipePhase[]).map((phase) => (
+              <label className="recipe-editor__wide" key={phase}>{phaseLabels[phase]}<input value={recipe.phaseGuidance[phase]} maxLength={280} onChange={(event) => update({ ...recipe, phaseGuidance: { ...recipe.phaseGuidance, [phase]: event.target.value } })} /></label>
+            ))}
+          </div>
+          <fieldset>
+            <legend>Outcome fields</legend>
+            {recipe.outcomeFields.map((field) => (
+              <div className="recipe-outcome" key={field.id}>
+                <input aria-label={`${field.id} label`} value={field.label} maxLength={60} onChange={(event) => update({ ...recipe, outcomeFields: recipe.outcomeFields.map((candidate) => candidate.id === field.id ? { ...candidate, label: event.target.value } : candidate) })} />
+                <input aria-label={`${field.id} placeholder`} value={field.placeholder} maxLength={160} onChange={(event) => update({ ...recipe, outcomeFields: recipe.outcomeFields.map((candidate) => candidate.id === field.id ? { ...candidate, placeholder: event.target.value } : candidate) })} />
+                <label><input type="checkbox" checked={field.required} onChange={(event) => update({ ...recipe, outcomeFields: recipe.outcomeFields.map((candidate) => candidate.id === field.id ? { ...candidate, required: event.target.checked } : candidate) })} /> Required</label>
+              </div>
+            ))}
+          </fieldset>
+        </details>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </section>
   );
 }
 

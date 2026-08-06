@@ -11,6 +11,11 @@ Impeccable Board is a completely free, self-hostable, end-to-end-encrypted white
 - **Private means private.** Ideas created during the first pass stay on that device until their author reveals them.
 - **No account wall.** Facilitator, editor, and viewer capability links open the room directly.
 - **No feature gates.** The whole application is AGPL-3.0 and runs without paid services.
+- **The canvas has an equivalent structured view.** Notes, text, clusters, connectors, editing, selection, cluster movement, and voting are available through native keyboard and screen-reader controls.
+
+## Decision recipes
+
+Blank rooms remain the default. Facilitators can optionally start with a product tradeoff, retrospective action plan, risk review, or technical decision record recipe. Every prompt, phase instruction, vote limit, and outcome field can be edited before room creation. Recipes are inert, portable versioned JSON: they cannot execute code or load remote assets, and custom recipes can be imported or exported without an account.
 
 ## Run locally
 
@@ -46,7 +51,11 @@ Room keys live in URL fragments and are not included in the initial HTTP request
 
 ## Exports
 
-Finalized rooms export Markdown, versioned JSON, `.excalidraw`, PNG, and SVG. Structured exports retain the question, decision, rationale, dissent, vote summary, action owners, due dates, and canvas references.
+Finalized rooms export Markdown, versioned JSON, `.excalidraw`, PNG, SVG, a GitHub-issue bundle, and Linear-compatible Markdown. Each action can be linked to the current canvas selection and exported as an individual issue body. Structured exports retain the question, decision, rationale, dissent, vote summary, action owners, due dates, and canvas element references. All integration exports run in the browser and work without tokens or server configuration.
+
+## Accessibility
+
+Use the list-tree button in a room header to switch between Excalidraw and the synchronized structured board. The release test procedure is documented in [`docs/accessibility-test-matrix.md`](docs/accessibility-test-matrix.md).
 
 ## Contributing
 
