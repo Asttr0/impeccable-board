@@ -30,6 +30,32 @@ export interface ActionItem {
   sourceElementIds: string[];
 }
 
+export interface AttachmentReference {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  ciphertextSize: number;
+  createdAt: number;
+  storage: "referenced";
+  embeddedInExcalidraw: false;
+}
+
+export interface AttachmentQuota {
+  usedBytes: number;
+  fileCount: number;
+  maxFileBytes: number;
+  maxRoomBytes: number;
+  maxFilesPerRoom: number;
+}
+
+export interface AttachmentExportManifest {
+  mode: "referenced";
+  includedInExport: false;
+  note: string;
+  items: AttachmentReference[];
+}
+
 export type RecipePhase = "private-input" | "reveal" | "cluster" | "vote" | "commit";
 
 export type OutcomeFieldId = "decision" | "rationale" | "dissent" | "actions";
@@ -72,6 +98,7 @@ export interface SessionState {
   submittedVotes: Record<string, string[]>;
   votesRevealed: boolean;
   recipe?: DecisionRecipe;
+  attachments?: AttachmentReference[];
 }
 
 export interface PresenceState {
@@ -87,6 +114,7 @@ export interface ExportBundle {
   roomId: string;
   session: SessionState;
   scene: unknown[];
+  attachments: AttachmentExportManifest;
 }
 
 export interface RoomCapabilities {

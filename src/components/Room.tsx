@@ -6,12 +6,13 @@ import {
 import { Excalidraw, convertToExcalidrawElements, exportToBlob, exportToSvg } from "@excalidraw/excalidraw";
 import type { ActionItem, PresenceState, RoomRole, SessionPhase, SessionState } from "../../shared/protocol";
 import { parseRoomSecrets } from "../lib/crypto";
-import { actionIssue, decisionMarkdown, exportBundle, githubIssueBundle, linearMarkdown } from "../lib/exports";
+import { actionIssue, decisionMarkdown, excalidrawExportDocument, exportBundle, githubIssueBundle, linearMarkdown } from "../lib/exports";
 import { changedElements, reconcileElements } from "../lib/reconcile";
 import { parseRecipe, recipeField } from "../lib/recipes";
 import { createSession, nextPhase, phases, summarizeVotes } from "../lib/session";
 import { RoomSocket, type DecryptedEvent } from "../lib/socket";
 import { Brand } from "./Brand";
+import { AttachmentsPanel } from "./AttachmentsPanel";
 import { StructuredBoard } from "./StructuredBoard";
 
 const palette = ["#ff4f64", "#ffc53d", "#00a878", "#2a63ff", "#8557d3", "#df6b20", "#008fa8", "#c53a9d"];
@@ -251,6 +252,8 @@ export function Room({ roomId }: { roomId: string }) {
         {drawerOpen && (
           <OutcomeDrawer
             roomId={roomId}
+            roomKey={secrets.key}
+            capability={secrets.capability}
             clientId={clientId.current}
             role={role}
             session={activeSession}
@@ -328,6 +331,8 @@ function PhaseBar({ session, role, onAdvance }: { session: SessionState; role: R
 
 interface DrawerProps {
   roomId: string;
+  roomKey: string;
+  capability: string;
   clientId: string;
   role: RoomRole;
   session: SessionState;
@@ -356,6 +361,7 @@ function OutcomeDrawer(props: DrawerProps) {
       {session.phase === "cluster" && <ClusterPanel />}
       {session.phase === "vote" && <VotePanel {...props} />}
       {(session.phase === "commit" || session.phase === "closed") && <CommitPanel {...props} />}
+      <AttachmentsPanel roomId={props.roomId} roomKey={props.roomKey} capability={props.capability} role={props.role} session={props.session} updateSession={props.updateSession} />
     </aside>
   );
 }
@@ -486,7 +492,7 @@ function ExportActions({ roomId, session, elements }: { roomId: string; session:
       <button onClick={() => download("decision.md", new Blob([decisionMarkdown(session)], { type: "text/markdown" }))}><FileText size={18} /> Markdown</button>
       <button onClick={() => download("github-issues.json", new Blob([JSON.stringify(githubIssueBundle(roomId, session), null, 2)], { type: "application/json" }))}><Github size={18} /> GitHub issues</button>
       <button onClick={() => download("linear-actions.md", new Blob([linearMarkdown(session)], { type: "text/markdown" }))}><FileText size={18} /> Linear Markdown</button>
-      <button onClick={() => download("board.excalidraw", new Blob([JSON.stringify({ type: "excalidraw", version: 2, source: location.origin, elements, appState: {}, files: {} }, null, 2)], { type: "application/json" }))}><Download size={18} /> Excalidraw</button>
+      <button onClick={() => download("board.excalidraw", new Blob([JSON.stringify(excalidrawExportDocument(session, elements, location.origin), null, 2)], { type: "application/json" }))}><Download size={18} /> Excalidraw</button>
       <button onClick={() => void image("png")}><Download size={18} /> PNG</button>
       <button onClick={() => void image("svg")}><Download size={18} /> SVG</button>
     </div>{session.decision.actions.length > 0 && <details className="issue-handoffs"><summary>Copy individual action issues</summary>{session.decision.actions.map((action) => { const issue = actionIssue(action, session); return <div key={action.id}><span>{issue.title}</span><button onClick={() => void navigator.clipboard.writeText(issue.body)}><Copy size={14} /> Copy body</button></div>; })}</details>}</section>

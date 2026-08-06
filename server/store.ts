@@ -27,7 +27,40 @@ db.exec(`
     created_at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_events_room_seq ON events(room_id, seq);
+  CREATE TABLE IF NOT EXISTS attachments (
+    room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    ciphertext BLOB NOT NULL,
+    size INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (room_id, id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_attachments_room ON attachments(room_id);
 `);
+
+export interface AttachmentLimits {
+  maxFileBytes: number;
+  maxRoomBytes: number;
+  maxFilesPerRoom: number;
+}
+
+export type AttachmentQuotaCode = "file_too_large" | "room_quota_exceeded" | "file_count_exceeded";
+
+export class AttachmentQuotaError extends Error {
+  constructor(public code: AttachmentQuotaCode, message: string) {
+    super(message);
+    this.name = "AttachmentQuotaError";
+  }
+}
+
+export interface StoredAttachment {
+  id: string;
+  mimeType: string;
+  ciphertext: Uint8Array;
+  size: number;
+  createdAt: number;
+}
 
 function digest(value: string): string {
   return createHash("sha256").update(value).digest("hex");
@@ -90,10 +123,71 @@ export function eventsAfter(roomId: string, after: number): Array<{ seq: number;
   return rows.map((row) => ({ seq: row.seq, envelope: JSON.parse(row.envelope) as EncryptedEnvelope }));
 }
 
+export function attachmentUsage(roomId: string, limits: AttachmentLimits): AttachmentLimits & { usedBytes: number; fileCount: number } {
+  const row = db.prepare(`
+    SELECT COUNT(*) AS file_count, COALESCE(SUM(size), 0) AS used_bytes
+    FROM attachments WHERE room_id = ?
+  `).get(roomId) as { file_count: number; used_bytes: number };
+  return {
+    ...limits,
+    usedBytes: Number(row.used_bytes),
+    fileCount: Number(row.file_count)
+  };
+}
+
+export function storeAttachment(
+  roomId: string,
+  attachmentId: string,
+  mimeType: string,
+  ciphertext: Uint8Array,
+  limits: AttachmentLimits
+): ReturnType<typeof attachmentUsage> {
+  if (ciphertext.byteLength > limits.maxFileBytes + 29) {
+    throw new AttachmentQuotaError("file_too_large", "This file is larger than the configured per-file limit.");
+  }
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const usage = attachmentUsage(roomId, limits);
+    if (usage.fileCount >= limits.maxFilesPerRoom) {
+      throw new AttachmentQuotaError("file_count_exceeded", "This room has reached its attachment count limit.");
+    }
+    if (usage.usedBytes + ciphertext.byteLength > limits.maxRoomBytes) {
+      throw new AttachmentQuotaError("room_quota_exceeded", "This room does not have enough attachment storage remaining.");
+    }
+    db.prepare(`
+      INSERT INTO attachments (room_id, id, mime_type, ciphertext, size, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(roomId, attachmentId, mimeType, ciphertext, ciphertext.byteLength, Date.now());
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+  return attachmentUsage(roomId, limits);
+}
+
+export function getAttachment(roomId: string, attachmentId: string): StoredAttachment | null {
+  const row = db.prepare(`
+    SELECT id, mime_type, ciphertext, size, created_at
+    FROM attachments WHERE room_id = ? AND id = ?
+  `).get(roomId, attachmentId) as { id: string; mime_type: string; ciphertext: Uint8Array; size: number; created_at: number } | undefined;
+  return row ? {
+    id: row.id,
+    mimeType: row.mime_type,
+    ciphertext: row.ciphertext,
+    size: Number(row.size),
+    createdAt: Number(row.created_at)
+  } : null;
+}
+
+export function deleteAttachment(roomId: string, attachmentId: string): boolean {
+  return Number(db.prepare("DELETE FROM attachments WHERE room_id = ? AND id = ?").run(roomId, attachmentId).changes) > 0;
+}
+
 export function deleteRoom(roomId: string): void {
   db.prepare("DELETE FROM rooms WHERE id = ?").run(roomId);
 }
 
-export function pruneExpiredRooms(): void {
-  db.prepare("DELETE FROM rooms WHERE expires_at < ?").run(Date.now());
+export function pruneExpiredRooms(now = Date.now()): void {
+  db.prepare("DELETE FROM rooms WHERE expires_at < ?").run(now);
 }

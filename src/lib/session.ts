@@ -24,6 +24,7 @@ export function createSession(question: string, recipe?: DecisionRecipe): Sessio
     },
     submittedVotes: {},
     votesRevealed: false,
+    attachments: [],
     recipe
   };
 }
