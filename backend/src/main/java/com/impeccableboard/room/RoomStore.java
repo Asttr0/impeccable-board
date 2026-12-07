@@ -1,0 +1,84 @@
+package com.impeccableboard.room;
+
+import com.impeccableboard.attachment.Attachment;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.transaction.Transactional;
+
+import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Rooms and their encrypted event log (port of server/store.ts). */
+@ApplicationScoped
+@Transactional
+public class RoomStore {
+    static final long DEFAULT_HOURS = 168;
+    static final long MAX_HOURS = 24 * 365;
+    private static final int MAX_REPLAY = 10_000;
+
+    @PersistenceContext
+    EntityManager em;
+
+    Clock clock = Clock.systemUTC();
+
+    /** Clamp a requested lifetime to 1 hour .. 1 year, like the original server. */
+    public static long boundedHours(double requested) {
+        if (Double.isNaN(requested) || Double.isInfinite(requested)) return DEFAULT_HOURS;
+        return (long) Math.min(Math.max(requested, 1), MAX_HOURS);
+    }
+
+    public CreatedRoom create(double expiresInHours) {
+        String roomId = UUID.randomUUID().toString();
+        var caps = new CreatedRoom.RoomCapabilities(Capabilities.newToken(), Capabilities.newToken(), Capabilities.newToken());
+        long now = clock.millis();
+        long expiresAt = now + boundedHours(expiresInHours) * 60 * 60 * 1000;
+        em.persist(new Room(roomId,
+                Capabilities.digest(caps.facilitator()),
+                Capabilities.digest(caps.editor()),
+                Capabilities.digest(caps.viewer()),
+                now, expiresAt));
+        return new CreatedRoom(roomId, caps, expiresAt);
+    }
+
+    @Transactional(Transactional.TxType.SUPPORTS)
+    public Optional<RoomRole> authorize(String roomId, String capability) {
+        if (roomId == null || capability == null) return Optional.empty();
+        Room room = em.find(Room.class, roomId);
+        return room == null ? Optional.empty() : Optional.ofNullable(room.authorize(capability, clock.millis()));
+    }
+
+    public long appendEvent(String roomId, String envelopeJson) {
+        StoredEvent event = new StoredEvent(roomId, envelopeJson, clock.millis());
+        em.persist(event);
+        em.flush();
+        return event.getSeq();
+    }
+
+    @Transactional(Transactional.TxType.SUPPORTS)
+    public List<StoredEvent> eventsAfter(String roomId, long after) {
+        return em.createNamedQuery(StoredEvent.AFTER, StoredEvent.class)
+                .setParameter("roomId", roomId)
+                .setParameter("after", after)
+                .setMaxResults(MAX_REPLAY)
+                .getResultList();
+    }
+
+    public void delete(String roomId) {
+        em.createNamedQuery(StoredEvent.DELETE_FOR_ROOM).setParameter("roomId", roomId).executeUpdate();
+        em.createNamedQuery(Attachment.DELETE_FOR_ROOM).setParameter("roomId", roomId).executeUpdate();
+        Room room = em.find(Room.class, roomId);
+        if (room != null) em.remove(room);
+    }
+
+    /** Deletes expired rooms with everything in them. Returns how many were removed. */
+    public int pruneExpired() {
+        List<String> ids = em.createNamedQuery(Room.EXPIRED_IDS, String.class)
+                .setParameter("now", clock.millis())
+                .getResultList();
+        ids.forEach(this::delete);
+        return ids.size();
+    }
+}

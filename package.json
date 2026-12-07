@@ -3,12 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A completely free, server-blind decision whiteboard.",
+  "description": "A completely free, server-blind decision whiteboard. React frontend, Jakarta EE backend on WildFly.",
   "license": "AGPL-3.0-only",
   "scripts": {
-    "dev": "node node_modules/concurrently/dist/bin/concurrently.js -n web,server -c cyan,magenta \"node node_modules/vite/bin/vite.js\" \"node node_modules/tsx/dist/cli.mjs watch server/index.ts\"",
-    "build": "node scripts/copy-excalidraw-fonts.mjs && node node_modules/typescript/bin/tsc -b && node node_modules/vite/bin/vite.js build && node node_modules/typescript/bin/tsc -p server/tsconfig.json",
-    "start": "node --experimental-sqlite server-dist/server/index.js",
+    "dev": "node node_modules/vite/bin/vite.js",
+    "build": "node scripts/copy-excalidraw-fonts.mjs && node node_modules/typescript/bin/tsc -b && node node_modules/vite/bin/vite.js build",
     "test": "node node_modules/vitest/vitest.mjs run",
     "typecheck": "node node_modules/typescript/bin/tsc -b"
   },
@@ -18,18 +17,14 @@
     "@fontsource-variable/public-sans": "^5.2.8",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "ws": "^8.18.0"
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
-    "@types/ws": "^8.5.13",
     "@vitejs/plugin-react": "6.0.5",
-    "concurrently": "^9.1.0",
     "playwright": "^1.62.1",
-    "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vite": "8.2.0",
     "vitest": "4.1.10"

@@ -145,7 +145,13 @@ export function Room({ roomId }: { roomId: string }) {
     setError("");
   }
 
+  const sceneSignatureRef = useRef("");
   const onSceneChange = useCallback((elements: readonly any[]) => {
+    // Excalidraw calls onChange on every render (pointer moves, app state). Only
+    // touch React state when the elements really changed, or the two re-render each other forever.
+    const signature = elements.map((element) => `${element.id}:${element.version ?? 0}:${element.versionNonce ?? 0}:${Boolean(element.isDeleted)}`).join("|");
+    if (signature === sceneSignatureRef.current) return;
+    sceneSignatureRef.current = signature;
     elementsRef.current = [...elements];
     setSceneElements([...elements]);
     if (applyingRemote.current || role === "viewer") return;

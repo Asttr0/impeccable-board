@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Delegated: TypeScript, React, Excalidraw, a Node HTTP/WebSocket service, and SQLite packaged as one self-hosted container. The stack avoids paid services and keeps the drawing engine replaceable behind an adapter.
+Delegated: TypeScript, React and Excalidraw in the browser; a Java 21 Jakarta EE 11 service (JAX-RS, WebSocket, JPA, CDI) on WildFly with PostgreSQL, packaged with Docker Compose. The stack avoids paid services and keeps the drawing engine replaceable behind an adapter.
 
 ## Users
 
@@ -34,7 +34,7 @@ People join through facilitator, editor, or viewer capability links. Sessions pr
 - Exports include Excalidraw, versioned JSON, Markdown, PNG, SVG, GitHub-ready issue bodies, and Linear-compatible Markdown.
 - Blank rooms are the default; inert portable JSON recipes can optionally configure prompts, guidance, vote limits, and outcome fields.
 - A synchronized structured board exposes notes, frames, connectors, editing, selection, cluster movement, and voting outside the freeform canvas.
-- Optional image and file attachments are encrypted before upload, remain referenced rather than embedded in exports, and require no storage service beyond the default SQLite volume.
+- Optional image and file attachments are encrypted before upload, remain referenced rather than embedded in exports, and require no storage service beyond the default PostgreSQL database.
 - The first release uses capability links instead of accounts or recoverable passwords.
 - The application ships under AGPL-3.0 while preserving third-party licenses and notices.
 - The MVP excludes chat, calls, comments, AI, arbitrary embeds, workspaces, and a template marketplace.

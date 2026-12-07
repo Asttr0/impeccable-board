@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence https://jakarta.ee/xml/ns/persistence/persistence_3_2.xsd"
+             version="3.2">
+  <!--
+    No jta-data-source: the server's default datasource is used.
+    In `mvn wildfly:dev` that is WildFly's built-in H2; in the Docker image it is PostgreSQL.
+  -->
+  <persistence-unit name="board" transaction-type="JTA">
+    <class>com.impeccableboard.room.Room</class>
+    <class>com.impeccableboard.room.StoredEvent</class>
+    <class>com.impeccableboard.attachment.Attachment</class>
+    <exclude-unlisted-classes>true</exclude-unlisted-classes>
+    <properties>
+      <property name="hibernate.hbm2ddl.auto" value="update"/>
+    </properties>
+  </persistence-unit>
+</persistence>
