@@ -17,25 +17,39 @@ Impeccable Board is a completely free, self-hostable, end-to-end-encrypted white
 
 Blank rooms remain the default. Facilitators can optionally start with a product tradeoff, retrospective action plan, risk review, or technical decision record recipe. Every prompt, phase instruction, vote limit, and outcome field can be edited before room creation. Recipes are inert, portable versioned JSON: they cannot execute code or load remote assets, and custom recipes can be imported or exported without an account.
 
+## Architecture
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | React 18 + TypeScript + Vite, Excalidraw canvas, Web Crypto (AES-GCM) in the browser |
+| Backend | Java 21, **Jakarta EE 11** on **WildFly 42** (`backend/`) |
+| API | Jakarta REST (JAX-RS) under `/api` |
+| Real time | Jakarta WebSocket endpoint at `/socket` |
+| Persistence | Jakarta Persistence (JPA / Hibernate) with JTA transactions; PostgreSQL in production, WildFly's built-in H2 in development |
+| Services | CDI beans, Jakarta Concurrency (hourly expired-room cleanup), Servlet filters (security headers, SPA routing) |
+
+The backend never sees board content. It authorizes capability links (it stores only their SHA-256 digests), appends opaque encrypted events to each room's log, relays them to everyone in the room over WebSocket, and stores encrypted attachments with per-room quotas and upload rate limits. See [`backend/README.md`](backend/README.md) for the code layout.
+
 ## Run locally
 
-Requirements: Node.js 22+
+Requirements: Node.js 22+, Java 21+, Maven 3.9+
 
 ```bash
 npm install
-npm run dev
+npm run build                     # builds the frontend into dist/
+cd backend && mvn wildfly:dev     # downloads WildFly, deploys the app with an in-memory H2 database
 ```
 
-Open `http://localhost:5173`. The development server proxies API and WebSocket traffic to port 3000.
+Open `http://localhost:8080`.
 
-## Production build
+For frontend work with hot reload, keep `mvn wildfly:dev` running and start `npm run dev` in another terminal, then open `http://localhost:5173`. Vite proxies API and WebSocket traffic to WildFly on port 8080.
+
+## Tests
 
 ```bash
-npm run build
-npm start
+npm test                          # frontend (Vitest)
+cd backend && mvn test            # backend (JUnit)
 ```
-
-The production server listens on port 3000 and stores data in `./data/impeccable-board.db` unless `DATA_PATH` is set.
 
 ## Docker
 
@@ -43,7 +57,9 @@ The production server listens on port 3000 and stores data in `./data/impeccable
 docker compose up --build
 ```
 
-Persist `/data`, terminate TLS at a trusted reverse proxy, and back up the volume as part of normal operations.
+This starts PostgreSQL and WildFly with the app at `http://localhost:8080`. The database connection is set with `DB_URL`, `DB_USER` and `DB_PASSWORD`. Persist the `impeccable-board-db` volume, terminate TLS at a trusted reverse proxy, and back up the database as part of normal operations.
+
+To deploy on an existing WildFly instead, run `backend/wildfly/configure-postgresql.cli` against it once (see the comments in the file), then copy `backend/target/ROOT.war` into `standalone/deployments/`.
 
 ### Attachment limits
 

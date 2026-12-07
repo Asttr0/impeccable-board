@@ -14,7 +14,7 @@ There are no plaintext server thumbnails or preview derivatives. A failed manife
 
 ## Storage and lifecycle
 
-Ciphertext envelopes live in the same SQLite database as rooms and events. The attachment table references its room with `ON DELETE CASCADE`, so both explicit facilitator deletion and hourly expiry pruning remove associated blobs transactionally. Backups contain ciphertext plus observable metadata.
+Ciphertext envelopes live in the same database as rooms and events. Explicit facilitator deletion and hourly expiry pruning (`RoomStore.delete` and `RoomPruner`) remove a room's events and attachment blobs in the same JTA transaction. Backups contain ciphertext plus observable metadata.
 
 The host can observe room and attachment identifiers, declared MIME type, ciphertext size, creation time, source address at request time, and access timing. It cannot recover file names or contents without a room key.
 
@@ -27,7 +27,7 @@ The default single-container deployment requires no additional service. Operator
 - `ATTACHMENT_MAX_FILES_PER_ROOM` (50)
 - `ATTACHMENT_UPLOADS_PER_MINUTE` (20 per source address and room)
 
-The server rejects oversized request bodies while streaming, checks room byte and count limits inside an immediate SQLite transaction, and limits upload attempts in memory. The client fetches the same quota values, shows remaining capacity, and explains file-size, room-space, count, and temporary rate failures.
+The server rejects oversized request bodies while streaming, checks room byte and count limits while holding a pessimistic lock on the room row, and limits upload attempts in memory. The client fetches the same quota values, shows remaining capacity, and explains file-size, room-space, count, and temporary rate failures.
 
 ## Export behavior
 

@@ -1,18 +1,35 @@
 services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: board
+      POSTGRES_USER: board
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-board}
+    volumes:
+      - impeccable-board-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U board -d board"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   impeccable-board:
     build: .
     restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
-      - "3000:3000"
-    volumes:
-      - impeccable-board-data:/data
+      - "8080:8080"
     environment:
-      PORT: 3000
-      DATA_PATH: /data/impeccable-board.db
+      DB_URL: jdbc:postgresql://db:5432/board
+      DB_USER: board
+      DB_PASSWORD: ${DB_PASSWORD:-board}
       ATTACHMENT_MAX_FILE_BYTES: ${ATTACHMENT_MAX_FILE_BYTES:-10485760}
       ATTACHMENT_MAX_ROOM_BYTES: ${ATTACHMENT_MAX_ROOM_BYTES:-104857600}
       ATTACHMENT_MAX_FILES_PER_ROOM: ${ATTACHMENT_MAX_FILES_PER_ROOM:-50}
       ATTACHMENT_UPLOADS_PER_MINUTE: ${ATTACHMENT_UPLOADS_PER_MINUTE:-20}
 
 volumes:
-  impeccable-board-data:
+  impeccable-board-db:
