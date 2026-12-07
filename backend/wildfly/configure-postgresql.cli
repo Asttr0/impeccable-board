@@ -1,0 +1,22 @@
+# Configures a stock WildFly to use PostgreSQL as the default datasource.
+# Usage: jboss-cli.sh --file=configure-postgresql.cli -Djdbc.jar=/path/to/postgresql.jar
+# Connection settings are read at runtime from DB_URL, DB_USER and DB_PASSWORD.
+embed-server --server-config=standalone.xml --std-out=echo
+
+deploy ${jdbc.jar} --name=postgresql.jar
+
+data-source add --name=BoardDS \
+  --jndi-name=java:jboss/datasources/BoardDS \
+  --driver-name=postgresql.jar \
+  --connection-url=${env.DB_URL:jdbc:postgresql://localhost:5432/board} \
+  --user-name=${env.DB_USER:board} \
+  --password=${env.DB_PASSWORD:board} \
+  --min-pool-size=2 --max-pool-size=20 \
+  --validate-on-match=true \
+  --valid-connection-checker-class-name=org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLValidConnectionChecker \
+  --exception-sorter-class-name=org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLExceptionSorter
+
+# The app's persistence unit uses the default datasource, so point it at PostgreSQL.
+/subsystem=ee/service=default-bindings:write-attribute(name=datasource, value=java:jboss/datasources/BoardDS)
+
+stop-embedded-server
