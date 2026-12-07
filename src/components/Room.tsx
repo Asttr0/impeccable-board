@@ -3,7 +3,7 @@ import {
   ArrowRight, Check, Copy, Download, Eye, EyeOff, FileJson, FileText, Github, Link2,
   ListTree, LockKeyhole, Menu, Plus, Radio, ShieldCheck, Signal, Trash2, UsersRound, Wifi, WifiOff, X
 } from "lucide-react";
-import { Excalidraw, convertToExcalidrawElements, exportToBlob, exportToSvg } from "@excalidraw/excalidraw";
+import { Excalidraw, convertToExcalidrawElements, exportToBlob, exportToSvg, getSceneVersion } from "@excalidraw/excalidraw";
 import type { ActionItem, PresenceState, RoomRole, SessionPhase, SessionState } from "../../shared/protocol";
 import { parseRoomSecrets } from "../lib/crypto";
 import { actionIssue, decisionMarkdown, excalidrawExportDocument, exportBundle, githubIssueBundle, linearMarkdown } from "../lib/exports";
@@ -45,6 +45,7 @@ export function Room({ roomId }: { roomId: string }) {
   const elementsRef = useRef<any[]>([]);
   const versionsRef = useRef(new Map<string, string>());
   const applyingRemote = useRef(false);
+  const sceneVersionRef = useRef(-1);
   const remoteNoticeTimer = useRef<number>();
 
   const send = useCallback(async (channel: "scene" | "session" | "control" | "presence", payload: unknown) => {
@@ -146,6 +147,12 @@ export function Room({ roomId }: { roomId: string }) {
   }
 
   const onSceneChange = useCallback((elements: readonly any[]) => {
+    // Excalidraw calls onChange for every pointer move and app-state change.
+    // Only copy elements into React state when the scene itself changed, or
+    // each render feeds back into Excalidraw and loops forever.
+    const version = getSceneVersion(elements as any);
+    if (version === sceneVersionRef.current) return;
+    sceneVersionRef.current = version;
     elementsRef.current = [...elements];
     setSceneElements([...elements]);
     if (applyingRemote.current || role === "viewer") return;
