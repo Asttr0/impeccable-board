@@ -201,8 +201,7 @@ a { color: inherit; }
 }
 
 /* ---------- Faces pages: messages, kits, ready, privacy ---------- */
-.js-only { display: none; }
-.has-js .js-only { display: revert; }
+html:not(.has-js) .js-only { display: none !important; }
 .has-js .no-js { display: none; }
 .flash-messages { margin: 8px 6px 0; padding: 0; list-style: none; }
 .flash-messages li { margin-top: 6px; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 650; }

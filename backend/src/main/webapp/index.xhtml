@@ -88,7 +88,7 @@
                   <f:selectItems value="#{landing.expiries}" var="expiry" itemValue="#{expiry.hours}" itemLabel="#{expiry.label}"/>
                 </h:selectOneMenu>
               </label>
-              <h:commandButton id="start" value="Start a notebook →" action="#{landing.create}" styleClass="button button--primary"
+              <h:commandButton id="start" value="Start a notebook →" action="#{landing.create}" styleClass="button button--primary js-only"
                                p:data-create="true"/>
             </div>
             <p class="form-error" data-topic-error="true" role="alert" hidden="hidden"></p>
