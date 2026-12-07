@@ -5,7 +5,6 @@ export type SessionPhase =
   | "private-input"
   | "reveal"
   | "cluster"
-  | "vote"
   | "commit"
   | "closed";
 
@@ -56,7 +55,7 @@ export interface AttachmentExportManifest {
   items: AttachmentReference[];
 }
 
-export type RecipePhase = "private-input" | "reveal" | "cluster" | "vote" | "commit";
+export type RecipePhase = "private-input" | "reveal" | "cluster" | "commit";
 
 export type OutcomeFieldId = "decision" | "rationale" | "dissent" | "actions";
 
@@ -73,7 +72,6 @@ export interface DecisionRecipe {
   name: string;
   description: string;
   questionPrompt: string;
-  voteCount: number;
   phaseGuidance: Record<RecipePhase, string>;
   outcomeFields: RecipeOutcomeField[];
 }
@@ -84,7 +82,6 @@ export interface DecisionRecord {
   rationale: string;
   dissent: string;
   selectedElementIds: string[];
-  voteSummary: Record<string, number>;
   actions: ActionItem[];
   finalizedAt?: number;
 }
@@ -95,10 +92,20 @@ export interface SessionState {
   phaseStartedAt: number;
   timerEndsAt?: number;
   decision: DecisionRecord;
-  submittedVotes: Record<string, string[]>;
-  votesRevealed: boolean;
+  /** ISO date (YYYY-MM-DD) the project is due; drives the countdown and calendar export. */
+  deadline?: string;
   recipe?: DecisionRecipe;
   attachments?: AttachmentReference[];
+}
+
+export type ReactionKind = "fire" | "idea" | "love" | "hmm";
+
+/** Sent on the session channel when someone stamps a note. `kind: null` removes their stamp. */
+export interface ReactionMessage {
+  type: "reaction";
+  clientId: string;
+  elementId: string;
+  kind: ReactionKind | null;
 }
 
 export interface PresenceState {

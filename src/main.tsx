@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/caveat";
 import "@fontsource-variable/public-sans";
 import "@excalidraw/excalidraw/index.css";
 import "./styles.css";

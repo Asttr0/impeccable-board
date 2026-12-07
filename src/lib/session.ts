@@ -1,11 +1,10 @@
 import type { DecisionRecipe, SessionPhase, SessionState } from "../../shared/protocol";
 
 export const phases: Array<{ id: SessionPhase; label: string; short: string }> = [
-  { id: "private-input", label: "Think privately", short: "Think" },
-  { id: "reveal", label: "Reveal ideas", short: "Reveal" },
-  { id: "cluster", label: "Find patterns", short: "Cluster" },
-  { id: "vote", label: "Choose together", short: "Vote" },
-  { id: "commit", label: "Commit the outcome", short: "Commit" }
+  { id: "private-input", label: "Brainstorm solo", short: "Solo" },
+  { id: "reveal", label: "Share your ideas", short: "Share" },
+  { id: "cluster", label: "Group and react", short: "Group" },
+  { id: "commit", label: "Plan the project", short: "Plan" }
 ];
 
 export function createSession(question: string, recipe?: DecisionRecipe): SessionState {
@@ -19,11 +18,8 @@ export function createSession(question: string, recipe?: DecisionRecipe): Sessio
       rationale: "",
       dissent: "",
       selectedElementIds: [],
-      voteSummary: {},
       actions: []
     },
-    submittedVotes: {},
-    votesRevealed: false,
     attachments: [],
     recipe
   };
@@ -35,10 +31,17 @@ export function nextPhase(current: SessionPhase): SessionPhase | null {
   return index >= 0 && index < phases.length - 1 ? phases[index + 1].id : current === "commit" ? "closed" : null;
 }
 
-export function summarizeVotes(votes: Record<string, string[]>): Record<string, number> {
-  const summary: Record<string, number> = {};
-  for (const selections of Object.values(votes)) {
-    for (const id of selections) summary[id] = (summary[id] ?? 0) + 1;
-  }
-  return summary;
+/** Rooms created before voting was removed may still replay a "vote" phase. Treat it as grouping. */
+export function normalizeSession(state: SessionState): SessionState {
+  const phase = (state.phase as string) === "vote" ? "cluster" : state.phase;
+  return phase === state.phase ? state : { ...state, phase };
+}
+
+/** Whole days from `today` until an ISO date, or null when no valid date is set. */
+export function daysUntil(isoDate: string | undefined, today = new Date()): number | null {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const due = Date.UTC(year, month - 1, day);
+  const now = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((due - now) / 86_400_000);
 }

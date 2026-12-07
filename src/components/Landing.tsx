@@ -23,7 +23,7 @@ export function Landing() {
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
-    if (question.trim().length < 4) return setError("Give the room a clear decision question.");
+    if (question.trim().length < 4) return setError("Write a topic or question for your group first.");
     setLoading(true);
     setError("");
     try {
@@ -33,13 +33,13 @@ export function Landing() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ expiresInHours: expiry })
       });
-      if (!response.ok) throw new Error("The room could not be created.");
+      if (!response.ok) throw new Error("The notebook could not be created. Is the server running?");
       const result = await response.json() as Omit<CreatedRoom, "key" | "question">;
       const key = createRoomKey();
       sessionStorage.setItem(`impeccable-board:draft:${result.roomId}`, JSON.stringify({ question: question.trim(), recipe: safeRecipe }));
       setCreated({ ...result, key, question: question.trim() });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The room could not be created.");
+      setError(cause instanceof Error ? cause.message : "The notebook could not be created.");
     } finally {
       setLoading(false);
     }
@@ -56,21 +56,21 @@ export function Landing() {
 
       <section className="hero">
         <div className="hero__copy">
-          <h1>Think alone.<br /><span>Decide together.</span></h1>
-          <p>One private room takes your team from quiet ideas to a decision everyone can carry forward.</p>
+          <h1>Big ideas start<br /><span>on scrap paper.</span></h1>
+          <p>A shared notebook for group projects. Brainstorm solo, share all at once, react with stickers, and walk out with a plan and deadlines.</p>
           <div className="truth-line" aria-label="Product promises">
             <span><LockKeyhole size={17} /> End-to-end encrypted</span>
-            <span><UsersRound size={17} /> No accounts</span>
-            <span><ShieldCheck size={17} /> Self-hostable</span>
+            <span><UsersRound size={17} /> No sign-up</span>
+            <span><ShieldCheck size={17} /> Free for students</span>
           </div>
 
           <form className="create-form" onSubmit={create}>
-            <label htmlFor="question">What does your team need to decide?</label>
+            <label htmlFor="question">What are you brainstorming?</label>
             <textarea
               id="question"
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
-              placeholder="Which direction should we take for the next release?"
+              placeholder="What should our final-year project be about?"
               maxLength={240}
               rows={3}
               autoFocus
@@ -81,14 +81,14 @@ export function Landing() {
                 <Clock3 size={17} />
                 <span className="sr-only">Room expiry</span>
                 <select value={expiry} onChange={(event) => setExpiry(Number(event.target.value))}>
-                  <option value={24}>Expires in 1 day</option>
-                  <option value={168}>Expires in 7 days</option>
-                  <option value={720}>Expires in 30 days</option>
-                  <option value={8760}>Expires in 1 year</option>
+                  <option value={24}>Keep for 1 day</option>
+                  <option value={168}>Keep for 1 week</option>
+                  <option value={720}>Keep for 1 month</option>
+                  <option value={8760}>Keep for the whole year</option>
                 </select>
               </label>
               <button className="button button--primary" disabled={loading}>
-                {loading ? "Opening room…" : "Create private room"}<ArrowRight size={19} />
+                {loading ? "Opening notebook…" : "Start a notebook"}<ArrowRight size={19} />
               </button>
             </div>
             {error && <p className="form-error" role="alert">{error}</p>}
@@ -100,16 +100,15 @@ export function Landing() {
 
       <section id="how-it-works" className="how">
         <div className="how__intro">
-          <h2>Five passes.<br />One honest outcome.</h2>
-          <p>The canvas is useful. The path through it is what makes Impeccable Board different.</p>
+          <h2>Four steps from<br />"no idea" to "let's go".</h2>
+          <p>A whiteboard where the loudest person doesn't win. Everyone thinks first, then the group builds on it.</p>
         </div>
         <ol className="phase-list">
           {[
-            ["Think", "Ideas stay only on your device."],
-            ["Reveal", "You choose what enters the room."],
-            ["Cluster", "The group finds the pattern."],
-            ["Vote", "Everyone commits a signal."],
-            ["Decide", "Rationale and actions leave with you."]
+            ["Solo", "Jot ideas privately. Stuck? Shake for an idea spark."],
+            ["Share", "Everyone's notes land on the board at once."],
+            ["Group", "Sort them into sections and stamp favourites 🔥💡❤️🤔."],
+            ["Plan", "Pick the idea, split the tasks, set the deadline."]
           ].map(([title, copy], index) => (
             <li key={title}>
               <span className="phase-list__number">{index + 1}</span>
@@ -121,7 +120,7 @@ export function Landing() {
 
       <footer className="landing__footer">
         <Brand compact />
-        <p>AGPL-3.0 · No trackers · No feature gates</p>
+        <p>Made for group projects · Open source (AGPL-3.0) · No trackers</p>
       </footer>
 
       {created && <ShareSheet room={created} onClose={() => setCreated(null)} />}
@@ -130,11 +129,10 @@ export function Landing() {
 }
 
 const phaseLabels: Record<RecipePhase, string> = {
-  "private-input": "Think guidance",
-  reveal: "Reveal guidance",
-  cluster: "Cluster guidance",
-  vote: "Vote guidance",
-  commit: "Commit guidance"
+  "private-input": "Solo step tip",
+  reveal: "Share step tip",
+  cluster: "Group step tip",
+  commit: "Plan step tip"
 };
 
 function RecipePicker({ recipe, setRecipe, question, setQuestion }: {
@@ -163,13 +161,13 @@ function RecipePicker({ recipe, setRecipe, question, setQuestion }: {
   async function importFile(file: File | undefined) {
     if (!file) return;
     try {
-      if (file.size > 64 * 1024) throw new Error("Recipe files must be smaller than 64 KB.");
+      if (file.size > 64 * 1024) throw new Error("Kit files must be smaller than 64 KB.");
       const next = parseRecipe(JSON.parse(await file.text()));
       setRecipe(next);
       if (!question.trim()) setQuestion(next.questionPrompt);
       setError("");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "That recipe could not be imported.");
+      setError(cause instanceof Error ? cause.message : "That kit could not be imported.");
     } finally {
       if (fileRef.current) fileRef.current.value = "";
     }
@@ -180,7 +178,7 @@ function RecipePicker({ recipe, setRecipe, question, setQuestion }: {
       setRecipe(next);
       setError("");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The recipe could not be updated.");
+      setError(cause instanceof Error ? cause.message : "The kit could not be updated.");
     }
   }
 
@@ -190,7 +188,7 @@ function RecipePicker({ recipe, setRecipe, question, setQuestion }: {
     const url = URL.createObjectURL(new Blob([JSON.stringify(safe, null, 2)], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${safe.id || "decision-recipe"}.json`;
+    link.download = `${safe.id || "project-kit"}.json`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -198,9 +196,9 @@ function RecipePicker({ recipe, setRecipe, question, setQuestion }: {
   return (
     <section className="recipe-picker" aria-labelledby="recipe-title">
       <div className="recipe-picker__top">
-        <div><strong id="recipe-title">Session recipe</strong><span>Blank is the simple default. Recipes only add editable guidance.</span></div>
-        <select value={recipe?.id ?? ""} onChange={(event) => choose(event.target.value)} aria-label="Choose a session recipe">
-          <option value="">Blank decision room</option>
+        <div><strong id="recipe-title">Project kit</strong><span>Optional. Kits add tips for each step and name the plan fields.</span></div>
+        <select value={recipe?.id ?? ""} onChange={(event) => choose(event.target.value)} aria-label="Choose a project kit">
+          <option value="">Blank notebook</option>
           {builtInRecipes.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
           {recipe && !builtInRecipes.some((candidate) => candidate.id === recipe.id) && <option value={recipe.id}>{recipe.name}</option>}
         </select>
@@ -215,15 +213,14 @@ function RecipePicker({ recipe, setRecipe, question, setQuestion }: {
           <summary>Edit {recipe.name}</summary>
           <div className="recipe-editor__grid">
             <label>Name<input value={recipe.name} maxLength={80} onChange={(event) => update({ ...recipe, name: event.target.value })} /></label>
-            <label>Votes per person<input type="number" min={1} max={10} value={recipe.voteCount} onChange={(event) => update({ ...recipe, voteCount: Number(event.target.value) })} /></label>
             <label className="recipe-editor__wide">Description<input value={recipe.description} maxLength={240} onChange={(event) => update({ ...recipe, description: event.target.value })} /></label>
-            <label className="recipe-editor__wide">Question prompt<textarea rows={2} value={recipe.questionPrompt} maxLength={240} onChange={(event) => update({ ...recipe, questionPrompt: event.target.value })} /></label>
+            <label className="recipe-editor__wide">Topic prompt<textarea rows={2} value={recipe.questionPrompt} maxLength={240} onChange={(event) => update({ ...recipe, questionPrompt: event.target.value })} /></label>
             {(Object.keys(phaseLabels) as RecipePhase[]).map((phase) => (
               <label className="recipe-editor__wide" key={phase}>{phaseLabels[phase]}<input value={recipe.phaseGuidance[phase]} maxLength={280} onChange={(event) => update({ ...recipe, phaseGuidance: { ...recipe.phaseGuidance, [phase]: event.target.value } })} /></label>
             ))}
           </div>
           <fieldset>
-            <legend>Outcome fields</legend>
+            <legend>Plan fields</legend>
             {recipe.outcomeFields.map((field) => (
               <div className="recipe-outcome" key={field.id}>
                 <input aria-label={`${field.id} label`} value={field.label} maxLength={60} onChange={(event) => update({ ...recipe, outcomeFields: recipe.outcomeFields.map((candidate) => candidate.id === field.id ? { ...candidate, label: event.target.value } : candidate) })} />
@@ -241,25 +238,27 @@ function RecipePicker({ recipe, setRecipe, question, setQuestion }: {
 
 function RegistrationDemo() {
   return (
-    <div className="demo-stage" aria-label="Illustrative Impeccable Board session">
-      <div className="register-cross register-cross--one" />
-      <div className="register-cross register-cross--two" />
+    <div className="demo-stage" aria-label="Example brainstorm notebook">
+      <span className="washi washi--demo" aria-hidden="true" />
       <div className="demo-stage__bar">
-        <span>Release direction</span>
-        <span className="demo-live"><i /> 5 here</span>
+        <span>✏️ Final-year project ideas</span>
+        <span className="demo-live"><i /> 4 here · ⏱ 4:12</span>
       </div>
-      <div className="demo-phase"><b>3</b><span>Find patterns</span><em>08:42</em></div>
       <div className="demo-board">
-        <div className="demo-cluster demo-cluster--coral">
-          <span>Make it calmer</span><span>Less setup</span><span>Fewer tabs</span>
+        <div className="demo-section">
+          <b>Campus life</b>
+          <span className="demo-note demo-note--yellow">Food-waste map for the canteen<em>🔥3 💡1</em></span>
+          <span className="demo-note demo-note--pink">Study-buddy matcher</span>
         </div>
-        <div className="demo-cluster demo-cluster--yellow">
-          <span>Keep the flow</span><span>Portable notes</span>
+        <div className="demo-section demo-section--tilt">
+          <b>Sustainability</b>
+          <span className="demo-note demo-note--green">Bike-share for dorms<em>❤️2</em></span>
+          <span className="demo-note demo-note--blue">Second-hand textbook swap<em>🤔1</em></span>
         </div>
         <svg className="demo-line" viewBox="0 0 240 120" aria-hidden="true"><path d="M12 94 C70 10, 156 110, 228 24" /></svg>
+        <div className="demo-spark">💭 What if it had to work with no internet at all?</div>
       </div>
       <div className="demo-cursors"><span>Sam</span><span>Noor</span></div>
-      <p className="demo-caption">Illustrative session</p>
     </div>
   );
 }
@@ -268,9 +267,9 @@ function ShareSheet({ room, onClose }: { room: CreatedRoom; onClose: () => void 
   const [copied, setCopied] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const links = [
-    { role: "Facilitator", icon: ShieldCheck, note: "Controls phases and closes the room", cap: room.capabilities.facilitator },
-    { role: "Editor", icon: UsersRound, note: "Draws, reveals, clusters and votes", cap: room.capabilities.editor },
-    { role: "Viewer", icon: Eye, note: "Watches the room without changing it", cap: room.capabilities.viewer }
+    { role: "Host", icon: ShieldCheck, note: "Runs the steps and the timer. Keep this one.", cap: room.capabilities.facilitator },
+    { role: "Teammate", icon: UsersRound, note: "Adds notes, draws, reacts and plans", cap: room.capabilities.editor },
+    { role: "Viewer", icon: Eye, note: "Can look but not touch, e.g. for your tutor", cap: room.capabilities.viewer }
   ];
 
   function copy(role: string, value: string) {
@@ -301,7 +300,7 @@ function ShareSheet({ room, onClose }: { room: CreatedRoom; onClose: () => void 
     >
       <section className="share-sheet">
         <div className="share-sheet__header">
-          <div><h2 id="share-title">Your room is ready.</h2><p>The encryption key lives inside each link. Share with care.</p></div>
+          <div><h2 id="share-title">Your notebook is ready! 🎉</h2><p>Drop the editor link in your group chat. The secret key is inside the link, so only share it with your group.</p></div>
           <button className="icon-button" onClick={close} aria-label="Close share links"><X size={20} /></button>
         </div>
         <div className="share-links">
@@ -315,7 +314,7 @@ function ShareSheet({ room, onClose }: { room: CreatedRoom; onClose: () => void 
             );
           })}
         </div>
-        <a className="button button--primary button--wide" href={facilitatorUrl}>Enter as facilitator <ArrowRight size={19} /></a>
+        <a className="button button--primary button--wide" href={facilitatorUrl}>Open my notebook <ArrowRight size={19} /></a>
       </section>
     </dialog>
   );

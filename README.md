@@ -1,21 +1,24 @@
 # Impeccable Board
 
-Think alone. Decide together.
+Big ideas start on scrap paper.
 
-Impeccable Board is a completely free, self-hostable, end-to-end-encrypted whiteboard for small-team decisions. It moves a room through private thinking, deliberate reveal, clustering, voting, and a documented commitment.
+Impeccable Board is a free, end-to-end-encrypted brainstorming notebook for student project teams. A group goes from a blank page to a plan in four steps: brainstorm solo, share all at once, group and react, then plan the project with tasks and a deadline.
 
 ## Why it is different
 
-- **The outcome is the primary object.** Every session finishes with a decision, rationale, dissent, and owned actions.
-- **The server is blind.** Board updates, workflow records, presence, and exports are encrypted in the browser.
-- **Private means private.** Ideas created during the first pass stay on that device until their author reveals them.
-- **No account wall.** Facilitator, editor, and viewer capability links open the room directly.
-- **No feature gates.** The whole application is AGPL-3.0 and runs without paid services.
-- **The canvas has an equivalent structured view.** Notes, text, clusters, connectors, editing, selection, cluster movement, and voting are available through native keyboard and screen-reader controls.
+- **Everyone thinks first.** Solo ideas stay on each person's device until they choose to share, so the loudest person doesn't set the direction.
+- **Stuck? Shake for a spark.** Random "what if…", constraint, flip-it and new-audience prompts get a quiet group going.
+- **Sprint timer.** The host starts a 3 to 15 minute brainstorm round that everyone sees count down.
+- **Reactions instead of votes.** Stamp notes with 🔥 💡 ❤️ 🤔; the most-loved notes glow on the board and top the list.
+- **Templates.** Drop a mind map, project kickoff, SWOT, user persona, research plan or week planner onto the board.
+- **Notes become tasks.** Turn selected notes into tasks with owners and due dates, set the project deadline, and export everything to your calendar (.ics) or a Markdown project brief.
+- **Our own notebook UI.** A sticky-note tool, a tool dock, and a Ctrl+K command menu replace Excalidraw's menus, while every Excalidraw drawing tool still works.
+- **The server is blind.** Board updates, plans, reactions and presence are encrypted in the browser. No sign-up: host, teammate and viewer links open the notebook directly.
+- **The canvas has an equivalent list view** for keyboard and screen-reader use.
 
-## Decision recipes
+## Project kits
 
-Blank rooms remain the default. Facilitators can optionally start with a product tradeoff, retrospective action plan, risk review, or technical decision record recipe. Every prompt, phase instruction, vote limit, and outcome field can be edited before room creation. Recipes are inert, portable versioned JSON: they cannot execute code or load remote assets, and custom recipes can be imported or exported without an account.
+Blank notebooks are the default. Hosts can start from a group project kickoff, hackathon idea sprint, research paper plan, or class presentation kit. Kits add a tip for each step and rename the plan fields (for example "Research question" and "Working thesis"). Kits are inert, portable versioned JSON: they cannot execute code or load remote assets, and custom kits can be imported or exported without an account.
 
 ## Architecture
 
@@ -80,11 +83,11 @@ Room keys live in URL fragments and are not included in the initial HTTP request
 
 ## Exports
 
-Finalized rooms export Markdown, versioned JSON, `.excalidraw`, PNG, SVG, a GitHub-issue bundle, and Linear-compatible Markdown. Each action can be linked to the current canvas selection and exported as an individual issue body. Structured exports retain the question, decision, rationale, dissent, vote summary, action owners, due dates, canvas element references, and an attachment manifest. Attachment bytes are intentionally not embedded: JSON and Excalidraw files mark them as encrypted references that still require the room link and key. All integration exports run in the browser and work without tokens or server configuration.
+The plan step exports a Markdown project brief, a calendar file with the deadline and every open task, versioned JSON, `.excalidraw`, PNG, SVG and a GitHub-issue bundle. Each task can be created from selected notes and copied as an individual issue body. Structured exports retain the topic, the plan fields, task owners, due dates, canvas element references, and an attachment manifest. Attachment bytes are intentionally not embedded: JSON and Excalidraw files mark them as encrypted references that still require the room link and key. All integration exports run in the browser and work without tokens or server configuration.
 
 ## Accessibility
 
-Use the list-tree button in a room header to switch between Excalidraw and the synchronized structured board. The release test procedure is documented in [`docs/accessibility-test-matrix.md`](docs/accessibility-test-matrix.md).
+Use the list button in the room header (or Ctrl+K → "Show the board as a list") to switch between the canvas and the synchronized list view. The release test procedure is documented in [`docs/accessibility-test-matrix.md`](docs/accessibility-test-matrix.md).
 
 ## Contributing
 
