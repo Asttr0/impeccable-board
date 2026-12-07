@@ -8,7 +8,7 @@ import { applyReaction, isReactionMessage, type ReactionState } from "../lib/rea
 import { changedElements, reconcileElements } from "../lib/reconcile";
 import { parseRecipe } from "../lib/recipes";
 import { createSession, daysUntil, nextPhase, normalizeSession, phases } from "../lib/session";
-import { nextSpark, type Spark } from "../lib/sparks";
+import { loadSparks, nextSpark, type Spark, type SparkDeck } from "../lib/sparks";
 import { templates, templateSkeletons, type TemplateId } from "../lib/templates";
 import { RoomSocket, type DecryptedEvent } from "../lib/socket";
 import { Brand } from "./Brand";
@@ -36,6 +36,7 @@ export function Room({ roomId }: { roomId: string }) {
   const [structuredOpen, setStructuredOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [spark, setSpark] = useState<Spark | null>(null);
+  const [sparkDeck, setSparkDeck] = useState<SparkDeck | null>(null);
   const [noteColor, setNoteColor] = useState<string>(highlighterColors[0].fill);
   const [session, setSession] = useState<SessionState | null>(null);
   const [sceneElements, setSceneElements] = useState<any[]>([]);
@@ -102,6 +103,18 @@ export function Room({ roomId }: { roomId: string }) {
   }, []);
 
   useEffect(() => () => { if (remoteNoticeTimer.current) window.clearTimeout(remoteNoticeTimer.current); }, []);
+
+  // Idea sparks are public prompts served by the Java server; load the deck once.
+  useEffect(() => {
+    let cancelled = false;
+    loadSparks().then((deck) => { if (!cancelled) setSparkDeck(deck); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  function shakeSpark() {
+    if (!sparkDeck) return setError("Idea sparks are still loading. Try again in a moment.");
+    setSpark((current) => nextSpark(sparkDeck.sparks, current ?? undefined));
+  }
 
   useEffect(() => {
     if (!secrets) return;
@@ -286,7 +299,7 @@ export function Room({ roomId }: { roomId: string }) {
       ...drawingTools.map((tool) => ({ id: `tool-${tool.id}`, label: `${tool.label} tool`, group: "Tools", hint: tool.key, run: () => setTool(tool.id) })),
       ...templates.map((template) => ({ id: `tpl-${template.id}`, label: `Template: ${template.name}`, group: "Templates", run: () => void placeTemplate(template.id) }))
     ] : []),
-    { id: "spark", label: "Give me an idea spark", group: "Brainstorm", run: () => setSpark((current) => nextSpark(current ?? undefined)) },
+    { id: "spark", label: "Give me an idea spark", group: "Brainstorm", run: () => shakeSpark() },
     { id: "fit", label: "Zoom to fit the whole board", group: "View", run: () => apiRef.current?.scrollToContent(undefined, { fitToViewport: true, animate: true }) },
     { id: "drawer", label: drawerOpen ? "Hide the notebook panel" : "Show the notebook panel", group: "View", run: () => setDrawerOpen((open) => !open) },
     { id: "list", label: structuredOpen ? "Back to the canvas" : "Show the board as a list", group: "View", run: () => setStructuredOpen((open) => !open) },
@@ -339,12 +352,12 @@ export function Room({ roomId }: { roomId: string }) {
           {!structuredOpen && (
             <>
               <ToolDock store={viewStore} disabled={canvasLocked} noteColor={noteColor} setNoteColor={setNoteColor} onTool={setTool} onNote={() => placeNote()}
-                onTemplate={(id) => void placeTemplate(id)} onSpark={() => setSpark((current) => nextSpark(current ?? undefined))} onLibrary={() => apiRef.current?.toggleSidebar({ name: "default" })} />
+                onTemplate={(id) => void placeTemplate(id)} onSpark={() => shakeSpark()} onLibrary={() => apiRef.current?.toggleSidebar({ name: "default" })} />
               <CanvasOverlay store={viewStore} elements={sceneElements} reactions={reactions} myId={clientId.current}
                 canReact={role !== "viewer" && activeSession.phase !== "private-input" && activeSession.phase !== "lobby" && activeSession.phase !== "closed"} onReact={react} />
             </>
           )}
-          {spark && <SparkCard spark={spark} onShuffle={() => setSpark((current) => nextSpark(current ?? undefined))} onClose={() => setSpark(null)}
+          {spark && sparkDeck && <SparkCard spark={spark} kinds={sparkDeck.kinds} onShuffle={() => shakeSpark()} onClose={() => setSpark(null)}
             onPin={activeSession.phase === "private-input" ? () => { setIdeas((current) => [...current, { id: crypto.randomUUID(), text: spark.text }]); setSpark(null); } : canvasLocked ? undefined : () => { placeNote(spark.text, "#ffffff"); setSpark(null); }} />}
           {structuredOpen && <StructuredBoard elements={sceneElements} api={apiRef.current} readOnly={canvasLocked} />}
         </section>
@@ -365,7 +378,7 @@ export function Room({ roomId }: { roomId: string }) {
             people={people}
             updateSession={updateSession}
             setPhase={setPhase}
-            openSpark={() => setSpark((current) => nextSpark(current ?? undefined))}
+            openSpark={() => shakeSpark()}
           />
         )}
       </div>

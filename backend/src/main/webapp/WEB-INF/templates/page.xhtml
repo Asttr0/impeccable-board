@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:ui="jakarta.faces.facelets"
+      xmlns:h="jakarta.faces.html">
+<ui:insert name="metadata"/>
+<h:head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="theme-color" content="#fbf7ee"/>
+  <meta name="referrer" content="no-referrer"/>
+  <meta name="description" content="A free, end-to-end encrypted brainstorming notebook for student project teams."/>
+  <title><ui:insert name="title">Impeccable Board — brainstorm together, plan together</ui:insert></title>
+  <!-- Fonts are bundled by the canvas build (npm run build) and served from the same WAR. -->
+  <link rel="stylesheet" href="#{request.contextPath}/assets/fonts.css"/>
+  <h:outputStylesheet library="css" name="notebook.css"/>
+  <ui:insert name="head"/>
+</h:head>
+<h:body styleClass="#{empty bodyClass ? '' : bodyClass}">
+  <ui:insert name="body"/>
+  <h:outputScript library="js" name="page.js" target="body"/>
+  <ui:insert name="scripts"/>
+</h:body>
+</html>

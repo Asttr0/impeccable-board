@@ -1,0 +1,158 @@
+[
+  {
+    "schemaVersion": 1,
+    "id": "group-project-kickoff",
+    "name": "Group project kickoff",
+    "description": "Pick a topic everyone is excited about and split the work fairly.",
+    "questionPrompt": "What should our group project be about?",
+    "phaseGuidance": {
+      "private-input": "Write every topic you'd enjoy, one per note. Weird ideas welcome.",
+      "reveal": "Share the ideas you'd actually want to spend a month on.",
+      "cluster": "Group similar topics, then stamp the ones that excite you.",
+      "commit": "Write down the topic, who does what, and when it's due."
+    },
+    "outcomeFields": [
+      {
+        "id": "decision",
+        "label": "Our topic",
+        "placeholder": "We're going to build / write / make…",
+        "required": true
+      },
+      {
+        "id": "rationale",
+        "label": "Why it's worth doing",
+        "placeholder": "Because…",
+        "required": false
+      },
+      {
+        "id": "dissent",
+        "label": "Open questions",
+        "placeholder": "We still need to figure out…",
+        "required": false
+      },
+      {
+        "id": "actions",
+        "label": "Tasks",
+        "placeholder": "Next step",
+        "required": false
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "hackathon-sprint",
+    "name": "Hackathon idea sprint",
+    "description": "Go from a blank page to a buildable idea in under an hour.",
+    "questionPrompt": "What could we build this weekend?",
+    "phaseGuidance": {
+      "private-input": "Think of problems you or your friends have. One per note, fast.",
+      "reveal": "Share the problems worth solving, plus any wild solutions.",
+      "cluster": "Group by problem and stamp the ideas you could demo by Sunday.",
+      "commit": "Name the idea, the smallest demo, and who builds which part."
+    },
+    "outcomeFields": [
+      {
+        "id": "decision",
+        "label": "What we're building",
+        "placeholder": "We're going to build / write / make…",
+        "required": true
+      },
+      {
+        "id": "rationale",
+        "label": "Who it helps",
+        "placeholder": "Because…",
+        "required": false
+      },
+      {
+        "id": "dissent",
+        "label": "Risky bits",
+        "placeholder": "We still need to figure out…",
+        "required": false
+      },
+      {
+        "id": "actions",
+        "label": "Tasks",
+        "placeholder": "Next step",
+        "required": false
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "research-paper",
+    "name": "Research paper plan",
+    "description": "Narrow a broad subject into one question you can answer.",
+    "questionPrompt": "What question will our paper answer?",
+    "phaseGuidance": {
+      "private-input": "Note questions, sources you know, and angles that interest you.",
+      "reveal": "Share questions you could find real sources for.",
+      "cluster": "Group by theme and spot the question with the best evidence.",
+      "commit": "Write the research question, the thesis, and who reads what."
+    },
+    "outcomeFields": [
+      {
+        "id": "decision",
+        "label": "Research question",
+        "placeholder": "We're going to build / write / make…",
+        "required": true
+      },
+      {
+        "id": "rationale",
+        "label": "Working thesis",
+        "placeholder": "Because…",
+        "required": false
+      },
+      {
+        "id": "dissent",
+        "label": "Sources to find",
+        "placeholder": "We still need to figure out…",
+        "required": false
+      },
+      {
+        "id": "actions",
+        "label": "Tasks",
+        "placeholder": "Next step",
+        "required": false
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "id": "class-presentation",
+    "name": "Class presentation",
+    "description": "Plan the story, the slides, and who presents each part.",
+    "questionPrompt": "What story should our presentation tell?",
+    "phaseGuidance": {
+      "private-input": "Write points, examples, and visuals that could go in the talk.",
+      "reveal": "Share the points the audience must remember.",
+      "cluster": "Group points into sections and order them into a story.",
+      "commit": "Lock the outline and assign each section to a presenter."
+    },
+    "outcomeFields": [
+      {
+        "id": "decision",
+        "label": "Main message",
+        "placeholder": "We're going to build / write / make…",
+        "required": true
+      },
+      {
+        "id": "rationale",
+        "label": "Outline",
+        "placeholder": "Because…",
+        "required": false
+      },
+      {
+        "id": "dissent",
+        "label": "Things to rehearse",
+        "placeholder": "We still need to figure out…",
+        "required": false
+      },
+      {
+        "id": "actions",
+        "label": "Tasks",
+        "placeholder": "Next step",
+        "required": false
+      }
+    ]
+  }
+]

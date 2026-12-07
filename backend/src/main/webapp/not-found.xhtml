@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui:composition template="/WEB-INF/templates/page.xhtml"
+                xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:nb="jakarta.faces.composite/nb">
+  <ui:define name="title">Page not found — Impeccable Board</ui:define>
+  <ui:define name="body">
+    <main class="missing-room">
+      <nb:icon name="book-open" size="42"/>
+      <h1>Nothing on this page</h1>
+      <p>This page doesn't exist. If someone sent you a notebook link, check that you copied all of it.</p>
+      <a class="button button--primary" href="#{request.contextPath}/">Back to the start</a>
+    </main>
+  </ui:define>
+</ui:composition>

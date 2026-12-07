@@ -24,12 +24,23 @@ Blank notebooks are the default. Hosts can start from a group project kickoff, h
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | React 18 + TypeScript + Vite, Excalidraw canvas, Web Crypto (AES-GCM) in the browser |
+| Pages | **Jakarta Faces 4.1** (Facelets templates, composite components, CDI backing beans) rendered by WildFly: start page, project kits, share links, "what the server sees", notebook shell, error pages |
+| Canvas island | React 18 + TypeScript + Vite, only inside the notebook: the Excalidraw canvas and the live panels, decrypted with Web Crypto (AES-GCM) in the browser |
 | Backend | Java 21, **Jakarta EE 11** on **WildFly 42** (`backend/`) |
 | API | Jakarta REST (JAX-RS) under `/api` |
 | Real time | Jakarta WebSocket endpoint at `/socket` |
 | Persistence | Jakarta Persistence (JPA / Hibernate) with JTA transactions; PostgreSQL in production, WildFly's built-in H2 in development |
-| Services | CDI beans, Jakarta Concurrency (hourly expired-room cleanup), Servlet filters (security headers, SPA routing) |
+| Services | CDI beans, Jakarta Concurrency (hourly expired-room cleanup), Servlet filters (security headers, clean URLs for Faces views) |
+
+### Why the notebook itself is a JavaScript island
+
+Everything is Java except what must not be: the notebook's content is end-to-end encrypted, and the key lives after the `#` in the link, which browsers never send. The server only ever holds ciphertext, so it cannot render notes, drawings or plans; they are decrypted and drawn in the browser. Excalidraw is itself a React library, so the island uses React. Everything that is not secret moved to Java:
+
+- The start page, kit picker, kit editor and JSON import/export are a Jakarta Faces form (`LandingBean`). The room is created in Java and the share links are rendered by Faces (`ReadyBean`). The only thing kept out of the form is the topic: its textarea has no `name`, so the browser never posts it, and it goes straight into the encrypted notebook.
+- The built-in project kits and their validation (`KitCatalog`, `KitRules`) and the idea-spark deck (`SparkCatalog`) are Java, served to the island from `/api/kits` and `/api/sparks`.
+- `/r/{id}` is a Faces page (`NotebookPageBean`) that checks the notebook exists before loading the canvas, and shows a "notebook is gone" page otherwise.
+- `/privacy` is a live Faces page showing what the server stores and what it cannot see.
+- No PrimeFaces: it relies on inline scripts, which the strict Content-Security-Policy (`script-src 'self'`) blocks. The pages use plain Faces components and two small static scripts.
 
 The backend never sees board content. It authorizes capability links (it stores only their SHA-256 digests), appends opaque encrypted events to each room's log, relays them to everyone in the room over WebSocket, and stores encrypted attachments with per-room quotas and upload rate limits. See [`backend/README.md`](backend/README.md) for the code layout.
 
@@ -39,18 +50,18 @@ Requirements: Node.js 22+, Java 21+, Maven 3.9+
 
 ```bash
 npm install
-npm run build                     # builds the frontend into dist/
+npm run build                     # builds the canvas island and fonts into dist/ (copied into the WAR)
 cd backend && mvn wildfly:dev     # downloads WildFly, deploys the app with an in-memory H2 database
 ```
 
 Open `http://localhost:8080`.
 
-For frontend work with hot reload, keep `mvn wildfly:dev` running and start `npm run dev` in another terminal, then open `http://localhost:5173`. Vite proxies API and WebSocket traffic to WildFly on port 8080.
+Faces pages live in `backend/src/main/webapp` and `mvn wildfly:dev` redeploys them when they change. For canvas work, `npm run dev` rebuilds the island into `dist/` on every change; rerun `mvn wildfly:dev` to pick it up.
 
 ## Tests
 
 ```bash
-npm test                          # frontend (Vitest)
+npm test                          # canvas island (Vitest)
 cd backend && mvn test            # backend (JUnit)
 ```
 

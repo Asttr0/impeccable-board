@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Delegated: TypeScript, React and Excalidraw in the browser; a Java 21 Jakarta EE 11 service (JAX-RS, WebSocket, JPA, CDI) on WildFly with PostgreSQL, packaged with Docker Compose. The stack avoids paid services and keeps the drawing engine replaceable behind an adapter.
+Delegated: Jakarta Faces pages and a Java 21 Jakarta EE 11 service (Faces, JAX-RS, WebSocket, JPA, CDI) on WildFly, with TypeScript, React and Excalidraw only for the encrypted canvas in the browser with PostgreSQL, packaged with Docker Compose. The stack avoids paid services and keeps the drawing engine replaceable behind an adapter.
 
 ## Users
 

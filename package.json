@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A free, end-to-end encrypted brainstorming notebook for student project teams. React frontend, Jakarta EE backend on WildFly.",
+  "description": "A free, end-to-end encrypted brainstorming notebook for student project teams. Jakarta Faces pages on WildFly, with a small React island for the encrypted Excalidraw canvas.",
   "license": "AGPL-3.0-only",
   "scripts": {
-    "dev": "node node_modules/vite/bin/vite.js",
+    "dev": "node scripts/copy-excalidraw-fonts.mjs && node node_modules/vite/bin/vite.js build --watch --mode development",
     "build": "node scripts/copy-excalidraw-fonts.mjs && node node_modules/typescript/bin/tsc -b && node node_modules/vite/bin/vite.js build",
     "test": "node node_modules/vitest/vitest.mjs run",
     "typecheck": "node node_modules/typescript/bin/tsc -b"

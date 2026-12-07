@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui:composition template="/WEB-INF/templates/page.xhtml"
+                xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:h="jakarta.faces.html"
+                xmlns:nb="jakarta.faces.composite/nb">
+  <ui:define name="title">What the server sees — Impeccable Board</ui:define>
+  <ui:define name="body">
+    <main class="paper-page">
+      <ui:include src="/WEB-INF/templates/nav.xhtml"/>
+      <header class="page-head">
+        <h1>What the server <span>sees</span></h1>
+        <p>Every note, drawing, reaction, plan and attachment is encrypted in your browser with a key that lives only in the link you share. This page is built live by the Java server from its own database, so you can check what it actually knows.</p>
+      </header>
+      <section class="server-view">
+        <div class="server-stats">
+          <div class="server-stat"><b>#{serverView.notebooks}</b><span>open notebooks</span></div>
+          <div class="server-stat"><b>#{serverView.connected}</b><span>#{serverView.connected == 1 ? "person" : "people"} connected now</span></div>
+          <div class="server-stat"><b>#{serverView.encryptedEvents}</b><span>encrypted changes stored</span></div>
+          <div class="server-stat"><b>#{serverView.encryptedStorage}</b><span>encrypted attachments</span></div>
+        </div>
+        <div class="server-panel server-panel--sees">
+          <h2>Stored on the server</h2>
+          <ul>
+            <li><nb:icon name="check" size="18"/><span>A random notebook id, when it was made, and when it expires.</span></li>
+            <li><nb:icon name="check" size="18"/><span>SHA-256 hashes of the host, teammate and viewer links' access codes (not the codes).</span></li>
+            <li><nb:icon name="check" size="18"/><span>Encrypted changes, in order, so late joiners can catch up.</span></li>
+            <li><nb:icon name="check" size="18"/><span>Encrypted attachments with their size and file type (e.g. image/png), for the storage limit.</span></li>
+            <li><nb:icon name="check" size="18"/><span>How many browsers are connected to a notebook right now (kept in memory only).</span></li>
+          </ul>
+        </div>
+        <div class="server-panel server-panel--blind">
+          <h2>Never seen by it</h2>
+          <ul>
+            <li><nb:icon name="x" size="18"/><span>Your topic, notes, drawings and sticker reactions.</span></li>
+            <li><nb:icon name="x" size="18"/><span>Your names, the plan, tasks and deadlines.</span></li>
+            <li><nb:icon name="x" size="18"/><span>The secret key: it sits after the # in the link, which browsers never send.</span></li>
+            <li><nb:icon name="x" size="18"/><span>What is inside attachments, and their file names.</span></li>
+            <li><nb:icon name="x" size="18"/><span>Your solo ideas: they stay in your browser until you share them.</span></li>
+          </ul>
+        </div>
+        <p class="server-view__foot">Server version #{serverView.version} · Jakarta EE 11 on WildFly · Expired notebooks are deleted every hour with everything in them.</p>
+      </section>
+      <ui:include src="/WEB-INF/templates/footer.xhtml"/>
+    </main>
+  </ui:define>
+</ui:composition>

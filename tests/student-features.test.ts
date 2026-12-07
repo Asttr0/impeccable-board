@@ -3,9 +3,10 @@ import { projectCalendar } from "../src/lib/calendar";
 import { decisionMarkdown } from "../src/lib/exports";
 import { elementLabel, noteSkeleton, pairNoteText } from "../src/lib/notes";
 import { applyReaction, hottest, isReactionMessage, reactionCounts } from "../src/lib/reactions";
-import { builtInRecipes } from "../src/lib/recipes";
+import { readFileSync } from "node:fs";
+import type { DecisionRecipe } from "../shared/protocol";
 import { createSession, daysUntil, nextPhase, normalizeSession } from "../src/lib/session";
-import { nextSpark, sparks } from "../src/lib/sparks";
+import { loadSparks, nextSpark, type Spark } from "../src/lib/sparks";
 import { templateSkeletons, templates } from "../src/lib/templates";
 
 describe("brainstorm flow", () => {
@@ -73,14 +74,28 @@ describe("sticky notes and templates", () => {
   });
 
   it("never repeats the current spark", () => {
+    const sparks: Spark[] = [{ kind: "what-if", text: "A" }, { kind: "flip", text: "B" }, { kind: "mashup", text: "C" }];
     const first = sparks[0];
-    for (let i = 0; i < 20; i++) expect(nextSpark(first, () => i / 20).text).not.toBe(first.text);
+    for (let i = 0; i < 20; i++) expect(nextSpark(sparks, first, () => i / 20)?.text).not.toBe(first.text);
+    expect(nextSpark([first], first)).toBeNull();
+  });
+
+  it("reads the spark deck served by the Java server", async () => {
+    const fake = (async () => new Response(JSON.stringify({
+      kinds: { "what-if": ["What if…", "💭"] },
+      sparks: [{ kind: "what-if", text: "No internet?" }, { kind: "unknown", text: "dropped" }]
+    }))) as unknown as typeof fetch;
+    const deck = await loadSparks(fake);
+    expect(deck.kinds["what-if"]).toEqual({ label: "What if…", emoji: "💭" });
+    expect(deck.sparks).toEqual([{ kind: "what-if", text: "No internet?" }]);
   });
 });
 
+const kits = JSON.parse(readFileSync(new URL("../shared/fixtures/project-kits.json", import.meta.url), "utf8")) as DecisionRecipe[];
+
 describe("project exports", () => {
   const session = {
-    ...createSession("What should our group project be about?", builtInRecipes[0]),
+    ...createSession("What should our group project be about?", kits[0]),
     deadline: "2027-01-15",
     decision: {
       ...createSession("What should our group project be about?").decision,

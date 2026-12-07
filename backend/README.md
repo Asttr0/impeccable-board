@@ -1,7 +1,7 @@
 # Impeccable Board backend (Jakarta EE 11 / WildFly)
 
 A Java rewrite of the original Node server. It keeps the same HTTP and WebSocket
-contract, so the React frontend runs on it unchanged, and it stays *blind*: it only
+contract, renders every page with Jakarta Faces (only the encrypted canvas is a JavaScript island), and stays *blind*: it only
 ever handles ciphertext.
 
 ## Layout
@@ -14,13 +14,30 @@ ever handles ciphertext.
 | `attachment` | `Attachment` entity, `AttachmentStore` (quota check under a pessimistic row lock), `UploadRateLimiter`, `MimeTypes` | JPA, CDI |
 | `api` | `RoomResource`, `HealthResource`, exception mappers producing `{code, error, limits}` | Jakarta REST, JSON-B, JSON-P |
 | `realtime` | `RoomSocket` (`/socket?room=&cap=&after=`), `RoomHub` (sessions per room), `Protocol` (wire messages) | Jakarta WebSocket, JSON-P |
-| `web` | `SecurityHeadersFilter` (CSP etc.), `SpaFallbackFilter` (serves `index.html` for app routes) | Servlet |
+| `kit` | `ProjectKit`, `KitCatalog` (built-in kits, `#{kits}`), `KitRules` (validation shared in spirit with `parseRecipe` and pinned by `shared/fixtures/project-kits.json`) | CDI, JSON-B, JSON-P |
+| `spark` | `SparkCatalog`: idea-spark deck for the solo step | CDI |
+| `web` | Faces backing beans: `LandingBean` (`#{landing}`, view scoped: kit picker, editor, import/export, create), `ReadyBean` (`#{ready}`, one-time share links via the Flash), `NotebookPageBean` (`#{notebook}`), `ServerViewBean` (`#{serverView}`), `StepsBean`, `Icons`; `SecurityHeadersFilter` (CSP etc.), `RouteFilter` (clean URLs to Faces views) | Faces, CDI, Servlet |
+
+## Pages (Jakarta Faces, `src/main/webapp`)
+
+| URL | View | What it does |
+| --- | --- | --- |
+| `/` | `index.xhtml` | Start a notebook: kit picker and editor, kit JSON import/export, expiry. The topic field has no `name`, so it is never posted |
+| `/ready.xhtml` | `ready.xhtml` | Share links, shown once (Faces Flash). `resources/js/ready.js` adds the browser-made key after `#` |
+| `/kits` | `kits.xhtml` | Built-in project kits |
+| `/privacy` | `privacy.xhtml` | Live counts of what the server stores, and what it can't see |
+| `/r/{id}` | `room.xhtml` | Checks the notebook exists, then loads the canvas island (`/assets/room.js`) |
+| errors | `not-found.xhtml`, `error.xhtml` | 404 and error pages |
+
+Shared layout is `WEB-INF/templates/page.xhtml`; `resources/nb/` holds the `nb:icon` and `nb:brand` composite components; `resources/css/notebook.css` is the Notebook theme.
 
 ## HTTP API
 
 | Method and path | Who | Result |
 | --- | --- | --- |
 | `GET /api/health` | anyone | status |
+| `GET /api/kits`, `GET /api/kits/{id}` | anyone | built-in project kits (JSON) |
+| `GET /api/sparks` | anyone | idea-spark deck `{kinds, sparks}` |
 | `POST /api/rooms` `{expiresInHours}` | anyone | `201 {roomId, capabilities:{facilitator, editor, viewer}, expiresAt}` |
 | `DELETE /api/rooms/{id}` | facilitator | deletes the room, its events and attachments, and disconnects its sockets |
 | `GET /api/rooms/{id}/attachments/quota` | any member | usage and limits |
@@ -43,7 +60,7 @@ At most 30 messages per second and 2 MB per message per connection.
 
 ```bash
 mvn test            # unit tests
-mvn wildfly:dev     # WildFly with H2, redeploys on change (build the frontend first: npm run build in the repo root)
+mvn wildfly:dev     # WildFly with H2, redeploys on change (build the canvas island first: npm run build in the repo root)
 mvn package         # target/ROOT.war
 ```
 

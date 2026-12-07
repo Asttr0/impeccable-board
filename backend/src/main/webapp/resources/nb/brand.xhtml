@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui:component xmlns="http://www.w3.org/1999/xhtml"
+              xmlns:ui="jakarta.faces.facelets"
+              xmlns:cc="jakarta.faces.composite"
+              xmlns:nb="jakarta.faces.composite/nb">
+  <!-- The logo, same markup as the canvas island's Brand component. -->
+  <cc:interface>
+    <cc:attribute name="compact" default="false" type="java.lang.Boolean"/>
+  </cc:interface>
+  <cc:implementation>
+    <a class="brand#{cc.attrs.compact ? ' brand--compact' : ''}" href="#{request.contextPath}/" aria-label="Impeccable Board home">
+      <span class="brand__mark" aria-hidden="true"><nb:icon name="radio" size="20"/></span>
+      <span>Impeccable Board</span>
+    </a>
+  </cc:implementation>
+</ui:component>
