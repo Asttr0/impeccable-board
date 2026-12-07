@@ -1,5 +1,6 @@
 package com.impeccableboard.room;
 
+import com.impeccableboard.realtime.RoomHub;
 import jakarta.annotation.Resource;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
@@ -13,7 +14,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/** Removes expired rooms at startup and then every hour (Jakarta Concurrency). */
+/** Removes expired rooms and disconnects their sockets, at startup and then every hour (Jakarta Concurrency). */
 @ApplicationScoped
 public class RoomPruner {
     private static final Logger LOG = Logger.getLogger(RoomPruner.class.getName());
@@ -23,6 +24,9 @@ public class RoomPruner {
 
     @Inject
     RoomStore store;
+
+    @Inject
+    RoomHub hub;
 
     private ScheduledFuture<?> task;
 
@@ -36,8 +40,9 @@ public class RoomPruner {
 
     void prune() {
         try {
-            int removed = store.pruneExpired();
-            if (removed > 0) LOG.info(() -> "Pruned " + removed + " expired room(s)");
+            var removed = store.pruneExpired();
+            removed.forEach(hub::closeRoom);
+            if (!removed.isEmpty()) LOG.info(() -> "Pruned " + removed.size() + " expired room(s)");
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "Room pruning failed", e);
         }
