@@ -52,11 +52,18 @@ public class RoomSocket {
         session.getUserProperties().put(TIMES, new ArrayDeque<Long>());
 
         long after = Math.max(0, parseLong(first(params, "after")));
-        var events = rooms.eventsAfter(roomId, after).stream()
-                .map(e -> new Protocol.LoggedEvent(e.getSeq(), e.getEnvelope()))
-                .toList();
-        RoomHub.send(session, Protocol.welcome(role.get().wireName(), events));
-        hub.join(roomId, session);
+        // Join first, then replay, while holding the session's send lock: an event
+        // appended in between is either in the replay or broadcast after the welcome
+        // (never lost), and broadcasts of events already replayed are skipped by seq.
+        synchronized (session) {
+            hub.join(roomId, session);
+            var events = rooms.eventsAfter(roomId, after).stream()
+                    .map(e -> new Protocol.LoggedEvent(e.getSeq(), e.getEnvelope()))
+                    .toList();
+            long replayedUpTo = events.isEmpty() ? after : events.getLast().seq();
+            session.getUserProperties().put(RoomHub.REPLAYED_UP_TO, replayedUpTo);
+            RoomHub.send(session, Protocol.welcome(role.get().wireName(), events));
+        }
     }
 
     @OnMessage
@@ -79,9 +86,15 @@ public class RoomSocket {
                 hub.broadcast(roomId, Protocol.event(0, event.envelopeJson()), session);
                 return;
             }
-            long seq = rooms.appendEvent(roomId, event.envelopeJson());
-            hub.broadcast(roomId, Protocol.event(seq, event.envelopeJson()), session);
-            RoomHub.send(session, Protocol.ack(seq, event.eventId()));
+            var seq = rooms.appendEvent(roomId, event.envelopeJson());
+            if (seq.isEmpty()) {
+                // Room expired or was deleted after this socket connected.
+                RoomHub.send(session, Protocol.error("This room has expired or was deleted."));
+                closeQuietly(session);
+                return;
+            }
+            hub.broadcast(roomId, seq.getAsLong(), Protocol.event(seq.getAsLong(), event.envelopeJson()), session);
+            RoomHub.send(session, Protocol.ack(seq.getAsLong(), event.eventId()));
         } catch (RuntimeException e) {
             RoomHub.send(session, Protocol.error("Unreadable update."));
         }
@@ -98,6 +111,14 @@ public class RoomSocket {
     @OnError
     public void error(Session session, Throwable error) {
         // Too-large frames and dropped connections land here; onClose does the cleanup.
+    }
+
+    private static void closeQuietly(Session session) {
+        try {
+            session.close(new CloseReason(CloseReason.CloseCodes.VIOLATED_POLICY, "Room closed"));
+        } catch (IOException ignored) {
+            // already closed
+        }
     }
 
     @SuppressWarnings("unchecked")

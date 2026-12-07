@@ -3,12 +3,14 @@ package com.impeccableboard.room;
 import com.impeccableboard.attachment.Attachment;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
 
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 
 /** Rooms and their encrypted event log (port of server/store.ts). */
@@ -50,11 +52,18 @@ public class RoomStore {
         return room == null ? Optional.empty() : Optional.ofNullable(room.authorize(capability, clock.millis()));
     }
 
-    public long appendEvent(String roomId, String envelopeJson) {
+    /**
+     * Appends an event if the room still exists and has not expired. The room row
+     * is read with a shared lock, so a concurrent delete or prune cannot leave an
+     * orphaned event behind. Returns empty if the room is gone.
+     */
+    public OptionalLong appendEvent(String roomId, String envelopeJson) {
+        Room room = em.find(Room.class, roomId, LockModeType.PESSIMISTIC_READ);
+        if (room == null || room.getExpiresAt() < clock.millis()) return OptionalLong.empty();
         StoredEvent event = new StoredEvent(roomId, envelopeJson, clock.millis());
         em.persist(event);
         em.flush();
-        return event.getSeq();
+        return OptionalLong.of(event.getSeq());
     }
 
     @Transactional(Transactional.TxType.SUPPORTS)
@@ -73,12 +82,12 @@ public class RoomStore {
         if (room != null) em.remove(room);
     }
 
-    /** Deletes expired rooms with everything in them. Returns how many were removed. */
-    public int pruneExpired() {
+    /** Deletes expired rooms with everything in them. Returns the removed room ids. */
+    public List<String> pruneExpired() {
         List<String> ids = em.createNamedQuery(Room.EXPIRED_IDS, String.class)
                 .setParameter("now", clock.millis())
                 .getResultList();
         ids.forEach(this::delete);
-        return ids.size();
+        return ids;
     }
 }

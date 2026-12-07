@@ -28,9 +28,25 @@ public class RoomHub {
         });
     }
 
+    /** Session property: highest seq already delivered to this socket in its welcome replay. */
+    public static final String REPLAYED_UP_TO = "replayedUpTo";
+
     public void broadcast(String roomId, String message, Session except) {
+        broadcast(roomId, 0, message, except);
+    }
+
+    /**
+     * Sends to everyone in the room except {@code except}. A stored event
+     * ({@code seq > 0}) is skipped for sockets whose welcome replay already contained it.
+     */
+    public void broadcast(String roomId, long seq, String message, Session except) {
         for (Session peer : rooms.getOrDefault(roomId, Set.of())) {
-            if (peer != except && peer.isOpen()) send(peer, message);
+            if (peer == except || !peer.isOpen()) continue;
+            synchronized (peer) {
+                Object replayed = peer.getUserProperties().get(REPLAYED_UP_TO);
+                if (seq > 0 && replayed instanceof Long upTo && seq <= upTo) continue;
+                send(peer, message);
+            }
         }
     }
 
