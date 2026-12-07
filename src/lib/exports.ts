@@ -1,4 +1,5 @@
 import type { ActionItem, AttachmentExportManifest, ExportBundle, SessionState } from "../../shared/protocol";
+import { recipeField } from "./recipes";
 
 export interface PortableIssue {
   title: string;
@@ -13,19 +14,23 @@ function refs(ids: string[]): string {
 function actionLine(action: ActionItem): string {
   const owner = action.owner || "Unassigned";
   const due = action.dueDate ? ` · due ${action.dueDate}` : "";
-  return `- [${action.status === "done" ? "x" : " "}] ${action.description || "Untitled action"} — ${owner}${due}`;
+  return `- [${action.status === "done" ? "x" : " "}] ${action.description || "Untitled task"} — ${owner}${due}`;
 }
 
-export function decisionMarkdown(session: SessionState): string {
+/** A Markdown project brief students can hand in or paste into a doc. */
+export function decisionMarkdown(session: SessionState, contributors: string[] = []): string {
   const record = session.decision;
+  const label = (id: "decision" | "rationale" | "dissent" | "actions") => recipeField(session.recipe, id).label;
   const attachments = session.attachments ?? [];
-  return `# ${record.question}\n\n## Decision\n${record.decision}\n\n## Rationale\n${record.rationale}\n\n## Risks or dissent\n${record.dissent || "None recorded."}\n\n## Actions\n${record.actions.map(actionLine).join("\n") || "No actions recorded."}\n\n## Attachments\n${attachments.map((item) => `- ${item.name} (${item.mimeType}, ${item.size} bytes) — encrypted reference; not embedded in this export`).join("\n") || "No attachments recorded."}\n`;
+  const deadline = session.deadline ? `\n**Due:** ${session.deadline}\n` : "";
+  const team = contributors.length ? `\n**Team:** ${contributors.join(", ")}\n` : "";
+  return `# ${record.question}\n${deadline}${team}\n## ${label("decision")}\n${record.decision || "Not written yet."}\n\n## ${label("rationale")}\n${record.rationale || "Not written yet."}\n\n## ${label("dissent")}\n${record.dissent || "None recorded."}\n\n## ${label("actions")}\n${record.actions.map(actionLine).join("\n") || "No tasks yet."}\n\n## Files\n${attachments.map((item) => `- ${item.name} (${item.mimeType}, ${item.size} bytes) — encrypted reference; not embedded in this export`).join("\n") || "No files shared."}\n`;
 }
 
 export function actionIssue(action: ActionItem, session: SessionState): PortableIssue {
   const record = session.decision;
-  const title = action.description.trim() || "Follow up on decision";
-  const body = `## Context\n${record.decision}\n\n## Why\n${record.rationale}\n\n## Action\n${title}\n\n- Owner: ${action.owner || "Unassigned"}\n- Due: ${action.dueDate || "Not set"}\n- Source canvas elements: ${refs(action.sourceElementIds)}\n\n## Decision source\n${record.question}\n`;
+  const title = action.description.trim() || "Project task";
+  const body = `## Project\n${record.decision}\n\n## Why\n${record.rationale}\n\n## Task\n${title}\n\n- Owner: ${action.owner || "Unassigned"}\n- Due: ${action.dueDate || "Not set"}\n- Source canvas elements: ${refs(action.sourceElementIds)}\n\n## Brainstorm question\n${record.question}\n`;
   return { title, body, sourceElementIds: [...action.sourceElementIds] };
 }
 
@@ -45,7 +50,7 @@ export function githubIssueBundle(roomId: string, session: SessionState) {
 
 export function linearMarkdown(session: SessionState): string {
   const record = session.decision;
-  const actions = record.actions.map((action, index) => `### ${index + 1}. ${action.description || "Untitled action"}\n\n- **Owner:** ${action.owner || "Unassigned"}\n- **Due:** ${action.dueDate || "Not set"}\n- **Status:** ${action.status}\n- **Source canvas elements:** ${refs(action.sourceElementIds)}\n`).join("\n");
+  const actions = record.actions.map((action, index) => `### ${index + 1}. ${action.description || "Untitled task"}\n\n- **Owner:** ${action.owner || "Unassigned"}\n- **Due:** ${action.dueDate || "Not set"}\n- **Status:** ${action.status}\n- **Source canvas elements:** ${refs(action.sourceElementIds)}\n`).join("\n");
   return `${decisionMarkdown(session)}\n## Linear-ready action issues\n\n${actions || "No actions recorded.\n"}`;
 }
 

@@ -1,25 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ArrowRight, Check, Copy, Download, Eye, EyeOff, FileJson, FileText, Github, Link2,
-  ListTree, LockKeyhole, Menu, Plus, Radio, ShieldCheck, Signal, Trash2, UsersRound, Wifi, WifiOff, X
-} from "lucide-react";
-import { Excalidraw, convertToExcalidrawElements, exportToBlob, exportToSvg } from "@excalidraw/excalidraw";
-import type { ActionItem, PresenceState, RoomRole, SessionPhase, SessionState } from "../../shared/protocol";
+import { ArrowRight, Check, Command as CommandIcon, Eye, ListTree, LockKeyhole, NotebookPen, PanelRightClose, PanelRightOpen, ShieldCheck, Signal, UsersRound, Wifi, WifiOff, X } from "lucide-react";
+import { Excalidraw, convertToExcalidrawElements } from "@excalidraw/excalidraw";
+import type { PresenceState, ReactionKind, RoomRole, SessionPhase, SessionState } from "../../shared/protocol";
 import { parseRoomSecrets } from "../lib/crypto";
-import { actionIssue, decisionMarkdown, excalidrawExportDocument, exportBundle, githubIssueBundle, linearMarkdown } from "../lib/exports";
+import { highlighterColors, inkColor, noteSkeleton, pairNoteText } from "../lib/notes";
+import { applyReaction, isReactionMessage, type ReactionState } from "../lib/reactions";
 import { changedElements, reconcileElements } from "../lib/reconcile";
-import { parseRecipe, recipeField } from "../lib/recipes";
-import { createSession, nextPhase, phases, summarizeVotes } from "../lib/session";
+import { parseRecipe } from "../lib/recipes";
+import { createSession, daysUntil, nextPhase, normalizeSession, phases } from "../lib/session";
+import { nextSpark, type Spark } from "../lib/sparks";
+import { templates, templateSkeletons, type TemplateId } from "../lib/templates";
 import { RoomSocket, type DecryptedEvent } from "../lib/socket";
 import { Brand } from "./Brand";
-import { AttachmentsPanel } from "./AttachmentsPanel";
 import { StructuredBoard } from "./StructuredBoard";
+import { CanvasOverlay } from "./room/CanvasOverlay";
+import { CommandPalette, type Command } from "./room/CommandPalette";
+import { Drawer, type PrivateIdea } from "./room/Panels";
+import { SparkCard } from "./room/SparkCard";
+import { SprintTimer } from "./room/SprintTimer";
+import { drawingTools, ToolDock } from "./room/ToolDock";
+import { ViewStore } from "./room/viewStore";
 
-const palette = ["#ff4f64", "#ffc53d", "#00a878", "#2a63ff", "#8557d3", "#df6b20", "#008fa8", "#c53a9d"];
+const avatarColors = ["#ff8fab", "#ffd166", "#06d6a0", "#4cc9f0", "#b388eb", "#f4a261", "#2ec4b6", "#e76f51"];
 
-interface PrivateIdea { id: string; text: string }
 interface ScenePatch { type: "scene-patch"; elements: any[] }
-type SessionMessage = { type: "session-state"; state: SessionState } | { type: "vote"; clientId: string; selections: string[] };
+type SessionMessage = { type: "session-state"; state: SessionState };
 
 export function Room({ roomId }: { roomId: string }) {
   const secrets = useMemo(parseRoomSecrets, []);
@@ -29,8 +34,12 @@ export function Room({ roomId }: { roomId: string }) {
   const [error, setError] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [structuredOpen, setStructuredOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [spark, setSpark] = useState<Spark | null>(null);
+  const [noteColor, setNoteColor] = useState<string>(highlighterColors[0].fill);
   const [session, setSession] = useState<SessionState | null>(null);
   const [sceneElements, setSceneElements] = useState<any[]>([]);
+  const [reactions, setReactions] = useState<ReactionState>({});
   const [remoteNotice, setRemoteNotice] = useState("");
   const [presence, setPresence] = useState<Record<string, PresenceState>>({});
   const [ideas, setIdeas] = useState<PrivateIdea[]>(() => {
@@ -46,6 +55,9 @@ export function Room({ roomId }: { roomId: string }) {
   const versionsRef = useRef(new Map<string, string>());
   const applyingRemote = useRef(false);
   const remoteNoticeTimer = useRef<number>();
+  const viewStore = useMemo(() => new ViewStore(), []);
+  const canvasRef = useRef<HTMLElement>(null);
+  const myPresenceRef = useRef<PresenceState | null>(null);
 
   const send = useCallback(async (channel: "scene" | "session" | "control" | "presence", payload: unknown) => {
     await socketRef.current?.send(channel, payload);
@@ -62,24 +74,30 @@ export function Room({ roomId }: { roomId: string }) {
       applyingRemote.current = true;
       apiRef.current?.updateScene({ elements: reconciled });
       if (remoteNoticeTimer.current) window.clearTimeout(remoteNoticeTimer.current);
-      remoteNoticeTimer.current = window.setTimeout(() => setRemoteNotice(`The board received remote updates at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`), 650);
+      remoteNoticeTimer.current = window.setTimeout(() => setRemoteNotice(`The board received updates at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`), 650);
       queueMicrotask(() => { applyingRemote.current = false; });
       return;
     }
     if (event.channel === "session" || event.channel === "control") {
-      const message = event.payload as SessionMessage;
-      if (message.type === "session-state") setSession(message.state);
-      if (message.type === "vote") {
-        setSession((current) => current ? {
-          ...current,
-          submittedVotes: { ...current.submittedVotes, [message.clientId]: message.selections }
-        } : current);
+      if (isReactionMessage(event.payload)) {
+        const message = event.payload;
+        setReactions((current) => applyReaction(current, message));
+        return;
       }
+      const message = event.payload as SessionMessage;
+      if (message?.type === "session-state") setSession(normalizeSession(message.state));
       return;
     }
     if (event.channel === "presence") {
       const person = event.payload as PresenceState;
-      setPresence((current) => ({ ...current, [person.clientId]: person }));
+      if (!person?.clientId) return;
+      setPresence((current) => {
+        // Presence isn't stored by the server, so greet newcomers once so they see who is already here.
+        if (!current[person.clientId] && myPresenceRef.current && person.clientId !== myPresenceRef.current.clientId) {
+          void socketRef.current?.send("presence", myPresenceRef.current);
+        }
+        return { ...current, [person.clientId]: person };
+      });
     }
   }, []);
 
@@ -110,9 +128,10 @@ export function Room({ roomId }: { roomId: string }) {
     const person: PresenceState = {
       clientId: clientId.current,
       name,
-      color: palette[Math.abs(hash(name)) % palette.length],
+      color: avatarColors[Math.abs(hash(name)) % avatarColors.length],
       ready: true
     };
+    myPresenceRef.current = person;
     setPresence((current) => ({ ...current, [person.clientId]: person }));
     void send("presence", person);
   }, [joined, name, send, status]);
@@ -128,7 +147,7 @@ export function Room({ roomId }: { roomId: string }) {
       if (typeof parsed.question === "string") question = parsed.question;
       if (parsed.recipe) recipe = parseRecipe(parsed.recipe);
     } catch {
-      // Legacy MVP drafts stored the question as plain text.
+      // Older drafts stored the question as plain text.
     }
     const initial = createSession(question, recipe);
     setSession(initial);
@@ -136,9 +155,19 @@ export function Room({ roomId }: { roomId: string }) {
     sessionStorage.removeItem(`impeccable-board:draft:${roomId}`);
   }, [joined, role, roomId, send, session]);
 
+  // The dot grid is CSS on the canvas wrapper; keep it lined up with the canvas as it pans and zooms.
+  useEffect(() => viewStore.subscribe(() => {
+    const node = canvasRef.current;
+    if (!node) return;
+    const { scrollX, scrollY, zoom } = viewStore.get();
+    node.style.setProperty("--grid-size", `${24 * zoom}px`);
+    node.style.setProperty("--grid-x", `${scrollX * zoom}px`);
+    node.style.setProperty("--grid-y", `${scrollY * zoom}px`);
+  }), [viewStore, joined]);
+
   function join(event: React.FormEvent) {
     event.preventDefault();
-    if (name.trim().length < 2) return setError("Choose a name with at least two characters.");
+    if (name.trim().length < 2) return setError("Pick a name with at least two characters.");
     localStorage.setItem("impeccable-board:name", name.trim());
     setName(name.trim());
     setJoined(true);
@@ -146,7 +175,8 @@ export function Room({ roomId }: { roomId: string }) {
   }
 
   const sceneSignatureRef = useRef("");
-  const onSceneChange = useCallback((elements: readonly any[]) => {
+  const onSceneChange = useCallback((elements: readonly any[], appState: any) => {
+    viewStore.fromAppState(appState);
     // Excalidraw calls onChange on every render (pointer moves, app state). Only
     // touch React state when the elements really changed, or the two re-render each other forever.
     const signature = elements.map((element) => `${element.id}:${element.version ?? 0}:${element.versionNonce ?? 0}:${Boolean(element.isDeleted)}`).join("|");
@@ -157,19 +187,11 @@ export function Room({ roomId }: { roomId: string }) {
     if (applyingRemote.current || role === "viewer") return;
     const patch = changedElements(versionsRef.current, elements);
     if (patch.length) void send("scene", { type: "scene-patch", elements: patch });
-  }, [role, send]);
+  }, [role, send, viewStore]);
 
   async function setPhase(phase: SessionPhase) {
     if (!session || role !== "facilitator") return;
-    const next: SessionState = {
-      ...session,
-      phase,
-      phaseStartedAt: Date.now(),
-      votesRevealed: phase === "commit" || phase === "closed" ? true : session.votesRevealed,
-      decision: phase === "commit" || phase === "closed"
-        ? { ...session.decision, voteSummary: summarizeVotes(session.submittedVotes) }
-        : session.decision
-    };
+    const next: SessionState = { ...session, phase, phaseStartedAt: Date.now(), timerEndsAt: undefined };
     if (phase === "closed") next.decision = { ...next.decision, finalizedAt: Date.now() };
     setSession(next);
     await send("control", { type: "session-state", state: next });
@@ -180,87 +202,158 @@ export function Room({ roomId }: { roomId: string }) {
     void send(role === "facilitator" ? "control" : "session", { type: "session-state", state: next });
   }
 
-  function recordLocalVote(selections: string[]) {
-    setSession((current) => current ? {
-      ...current,
-      submittedVotes: { ...current.submittedVotes, [clientId.current]: selections }
-    } : current);
+  function react(elementId: string, kind: ReactionKind | null) {
+    const message = { type: "reaction" as const, clientId: clientId.current, elementId, kind };
+    setReactions((current) => applyReaction(current, message));
+    void send("session", message);
+  }
+
+  /** Add generated elements to the scene. Excalidraw's onChange then syncs them to everyone. */
+  async function addToScene(skeletons: any[], select = true) {
+    const api = apiRef.current;
+    if (!api) return [];
+    // Labels are wrapped using measured text width, so the handwriting font must be loaded first.
+    await document.fonts.load("20px Excalifont").catch(() => undefined);
+    const generated = pairNoteText(convertToExcalidrawElements(skeletons as any, { regenerateIds: false }) as any[]);
+    const existing = api.getSceneElementsIncludingDeleted();
+    api.updateScene({
+      elements: [...existing, ...generated],
+      appState: select ? { selectedElementIds: Object.fromEntries(generated.filter((element) => !element.containerId).map((element) => [element.id, true])) } : undefined
+    });
+    return generated;
+  }
+
+  function placeNote(text = "New idea ✏️", fill = noteColor) {
+    const { x, y } = viewStore.center();
+    const jitter = () => Math.round((Math.random() - 0.5) * 60);
+    void addToScene([noteSkeleton({ id: crypto.randomUUID(), x: x - 100 + jitter(), y: y - 65 + jitter(), text, fill })]);
+    apiRef.current?.setActiveTool({ type: "selection" });
+  }
+
+  async function placeTemplate(id: TemplateId) {
+    // Drop the template beside whatever is already on the board so it never covers notes.
+    const existing = (apiRef.current?.getSceneElements() ?? []) as any[];
+    const center = viewStore.center();
+    const x = existing.length ? Math.max(...existing.map((element) => element.x + element.width)) + 160 : center.x - 520;
+    const y = existing.length ? Math.min(...existing.map((element) => element.y)) : center.y - 300;
+    const generated = await addToScene(templateSkeletons(id, x, y, activeSession.decision.question), false);
+    if (generated.length) apiRef.current?.scrollToContent(generated, { fitToViewport: true, animate: true, viewportZoomFactor: 0.9 });
   }
 
   async function revealIdeas(selected: PrivateIdea[]) {
     if (!apiRef.current || !selected.length) return;
-    const existing = elementsRef.current.filter((element) => !element.isDeleted);
-    const startX = apiRef.current.getAppState().scrollX * -1 + 220;
-    const startY = apiRef.current.getAppState().scrollY * -1 + 180;
-    const skeletons = selected.flatMap((idea, index) => {
-      const x = startX + (index % 3) * 220;
-      const y = startY + Math.floor(index / 3) * 150;
-      return [
-        { type: "rectangle" as const, id: `note-${idea.id}`, x, y, width: 190, height: 112, backgroundColor: index % 2 ? "#ffc53d" : "#ff8a98", strokeColor: "#171a2c", fillStyle: "solid" as const, roundness: { type: 3 as const } },
-        { type: "text" as const, id: `text-${idea.id}`, x: x + 16, y: y + 16, width: 158, height: 72, text: idea.text, fontSize: 20, strokeColor: "#171a2c" }
-      ];
-    });
-    const generated = convertToExcalidrawElements(skeletons as any);
-    apiRef.current.updateScene({ elements: [...existing, ...generated] });
+    const { x, y } = viewStore.center();
+    const me = Object.values(presence).find((person) => person.clientId === clientId.current);
+    const fill = highlighterColors[Math.abs(hash(me?.name ?? name)) % highlighterColors.length].fill;
+    const startX = x - 330 + Math.round(Math.random() * 80);
+    const startY = y - 160 + Math.round(Math.random() * 80);
+    await addToScene(selected.map((idea, index) => noteSkeleton({ id: idea.id, x: startX + (index % 3) * 220, y: startY + Math.floor(index / 3) * 150, text: idea.text, fill })), false);
     setIdeas((current) => current.filter((idea) => !selected.some((item) => item.id === idea.id)));
   }
+
+  function setTool(tool: string) {
+    if (tool === "image") apiRef.current?.setActiveTool({ type: "image", insertOnCanvasDirectly: false });
+    else apiRef.current?.setActiveTool({ type: tool });
+  }
+
+  // Ctrl/Cmd+K opens our command menu. Capture it before Excalidraw's own link shortcut.
+  useEffect(() => {
+    if (!joined) return;
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [joined]);
 
   if (!secrets) return <MissingSecrets />;
   if (!joined) return <LobbyGate name={name} setName={setName} join={join} status={status} error={error} />;
 
-  const activeSession = session ?? createSession("Waiting for the facilitator to open this decision room…");
+  const activeSession = session ?? createSession("Waiting for the host to open this notebook…");
   const canEdit = role !== "viewer" && activeSession.phase !== "closed";
+  const canvasLocked = !canEdit || activeSession.phase === "private-input";
+  const people = Object.values(presence).map((person) => person.name).filter(Boolean);
+  const days = daysUntil(activeSession.deadline);
+  const advance = () => { const next = nextPhase(activeSession.phase); if (next) void setPhase(next); };
+
+  const commands: Command[] = [
+    ...(!canvasLocked ? [
+      { id: "note", label: "Add a sticky note", group: "Board", run: () => placeNote() },
+      ...drawingTools.map((tool) => ({ id: `tool-${tool.id}`, label: `${tool.label} tool`, group: "Tools", hint: tool.key, run: () => setTool(tool.id) })),
+      ...templates.map((template) => ({ id: `tpl-${template.id}`, label: `Template: ${template.name}`, group: "Templates", run: () => void placeTemplate(template.id) }))
+    ] : []),
+    { id: "spark", label: "Give me an idea spark", group: "Brainstorm", run: () => setSpark((current) => nextSpark(current ?? undefined)) },
+    { id: "fit", label: "Zoom to fit the whole board", group: "View", run: () => apiRef.current?.scrollToContent(undefined, { fitToViewport: true, animate: true }) },
+    { id: "drawer", label: drawerOpen ? "Hide the notebook panel" : "Show the notebook panel", group: "View", run: () => setDrawerOpen((open) => !open) },
+    { id: "list", label: structuredOpen ? "Back to the canvas" : "Show the board as a list", group: "View", run: () => setStructuredOpen((open) => !open) },
+    { id: "library", label: "Open the shape library", group: "Board", run: () => apiRef.current?.toggleSidebar({ name: "default" }) },
+    ...(role === "facilitator" && nextPhase(activeSession.phase) ? [{ id: "next", label: `Next step: ${phases.find((phase) => phase.id === nextPhase(activeSession.phase))?.label ?? "Close notebook"}`, group: "Session", run: advance }] : []),
+    ...(role === "facilitator" ? [3, 5, 10].map((minutes) => ({ id: `timer-${minutes}`, label: `Start a ${minutes}-minute sprint`, group: "Timer", run: () => updateSession({ ...activeSession, timerEndsAt: Date.now() + minutes * 60_000 }) })) : [])
+  ];
 
   return (
     <main className="room-shell">
       <header className="room-header">
         <Brand compact />
         <div className="room-question" title={activeSession.decision.question}>
-          <span className="room-question__mark" aria-hidden="true" />
+          <NotebookPen size={18} aria-hidden="true" />
           <strong>{activeSession.decision.question}</strong>
         </div>
+        <SprintTimer endsAt={activeSession.timerEndsAt} canControl={role === "facilitator" && activeSession.phase !== "closed"} onSet={(timerEndsAt) => updateSession({ ...activeSession, timerEndsAt })} />
+        {days !== null && <span className={`deadline-chip ${days < 0 ? "is-late" : days <= 3 ? "is-close" : ""}`} title={`Due ${activeSession.deadline}`}>📌 {days < 0 ? `${-days} days late` : days === 0 ? "Due today" : `${days} days left`}</span>}
         <Connection status={status} queued={queued} />
-        <div className="presence" aria-label={`${Object.keys(presence).length} participants`}>
-          {Object.values(presence).slice(0, 4).map((person) => (
+        <div className="presence" aria-label={`${people.length} people here`}>
+          {Object.values(presence).slice(0, 5).map((person) => (
             <span key={person.clientId} title={person.name} style={{ "--avatar": person.color } as React.CSSProperties}>{initials(person.name)}</span>
           ))}
-          {Object.keys(presence).length > 4 && <span className="presence__more">+{Object.keys(presence).length - 4}</span>}
+          {Object.keys(presence).length > 5 && <span className="presence__more">+{Object.keys(presence).length - 5}</span>}
         </div>
-        <span className={`role-chip role-chip--${role}`}>{role === "facilitator" ? <ShieldCheck size={15} /> : role === "editor" ? <UsersRound size={15} /> : <Eye size={15} />}{role}</span>
-        <button className={`icon-button structured-toggle ${structuredOpen ? "is-active" : ""}`} onClick={() => setStructuredOpen((open) => !open)} aria-label={structuredOpen ? "Show visual canvas" : "Show structured board view"} aria-pressed={structuredOpen}>
-          <ListTree size={20} />
-        </button>
-        <button className="icon-button drawer-toggle" onClick={() => setDrawerOpen((open) => !open)} aria-label={drawerOpen ? "Hide session panel" : "Show session panel"}>
-          {drawerOpen ? <X size={20} /> : <Menu size={20} />}
+        <span className={`role-chip role-chip--${role}`}>{role === "facilitator" ? <ShieldCheck size={14} /> : role === "editor" ? <UsersRound size={14} /> : <Eye size={14} />}{role === "facilitator" ? "host" : role}</span>
+        <button className="icon-button" onClick={() => setPaletteOpen(true)} aria-label="Open command menu (Ctrl+K)" title="Command menu (Ctrl+K)"><CommandIcon size={18} /></button>
+        <button className={`icon-button ${structuredOpen ? "is-active" : ""}`} onClick={() => setStructuredOpen((open) => !open)} aria-label={structuredOpen ? "Show canvas" : "Show board as a list"} aria-pressed={structuredOpen} title="List view"><ListTree size={18} /></button>
+        <button className="icon-button" onClick={() => setDrawerOpen((open) => !open)} aria-label={drawerOpen ? "Hide notebook panel" : "Show notebook panel"} title="Notebook panel">
+          {drawerOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
         </button>
       </header>
 
-      <PhaseBar session={activeSession} role={role} onAdvance={() => { const next = nextPhase(activeSession.phase); if (next) void setPhase(next); }} />
+      <PhaseTabs session={activeSession} role={role} onAdvance={advance} />
 
       <div className={`room-workspace ${drawerOpen ? "room-workspace--drawer" : ""}`}>
-        <section className={`canvas-wrap ${structuredOpen ? "canvas-wrap--structured" : ""}`} aria-label={structuredOpen ? "Structured shared whiteboard" : "Shared whiteboard canvas"}>
-          {activeSession.phase === "private-input" && <div className="canvas-private-veil"><LockKeyhole size={22} /><span>Shared canvas paused</span><small>Your ideas stay in the private tray.</small></div>}
+        <section ref={canvasRef} className={`canvas-wrap ${structuredOpen ? "canvas-wrap--structured" : ""}`} aria-label={structuredOpen ? "Board as a list" : "Shared brainstorm canvas"}>
+          {activeSession.phase === "private-input" && <div className="canvas-private-veil"><LockKeyhole size={20} /><span>Board paused while everyone thinks solo</span><small>Write your ideas in the notebook on the right →</small></div>}
           <div className="canvas-engine" aria-hidden={structuredOpen}>
             <Excalidraw
               excalidrawAPI={(api) => { apiRef.current = api; }}
               onChange={onSceneChange}
-              viewModeEnabled={!canEdit || activeSession.phase === "private-input"}
+              viewModeEnabled={canvasLocked}
               theme="light"
-              name="Impeccable Board"
-              UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false } }}
+              name="Brainstorm"
+              initialData={{ elements: elementsRef.current, appState: { viewBackgroundColor: "transparent", currentItemRoughness: 0, currentItemStrokeColor: inkColor, currentItemFontFamily: 5, currentItemRoundness: "round" } as any }}
+              UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false } }}
             />
           </div>
-          {structuredOpen && <StructuredBoard elements={sceneElements} api={apiRef.current} readOnly={!canEdit || activeSession.phase === "private-input"} phase={activeSession.phase} voteCount={activeSession.recipe?.voteCount ?? 3} />}
-          <div className="canvas-register canvas-register--top" aria-hidden="true" />
-          <div className="canvas-register canvas-register--bottom" aria-hidden="true" />
+          {!structuredOpen && (
+            <>
+              <ToolDock store={viewStore} disabled={canvasLocked} noteColor={noteColor} setNoteColor={setNoteColor} onTool={setTool} onNote={() => placeNote()}
+                onTemplate={(id) => void placeTemplate(id)} onSpark={() => setSpark((current) => nextSpark(current ?? undefined))} onLibrary={() => apiRef.current?.toggleSidebar({ name: "default" })} />
+              <CanvasOverlay store={viewStore} elements={sceneElements} reactions={reactions} myId={clientId.current}
+                canReact={role !== "viewer" && activeSession.phase !== "private-input" && activeSession.phase !== "lobby" && activeSession.phase !== "closed"} onReact={react} />
+            </>
+          )}
+          {spark && <SparkCard spark={spark} onShuffle={() => setSpark((current) => nextSpark(current ?? undefined))} onClose={() => setSpark(null)}
+            onPin={activeSession.phase === "private-input" ? () => { setIdeas((current) => [...current, { id: crypto.randomUUID(), text: spark.text }]); setSpark(null); } : canvasLocked ? undefined : () => { placeNote(spark.text, "#ffffff"); setSpark(null); }} />}
+          {structuredOpen && <StructuredBoard elements={sceneElements} api={apiRef.current} readOnly={canvasLocked} />}
         </section>
 
         {drawerOpen && (
-          <OutcomeDrawer
+          <Drawer
             roomId={roomId}
             roomKey={secrets.key}
             capability={secrets.capability}
-            clientId={clientId.current}
             role={role}
             session={activeSession}
             ideas={ideas}
@@ -268,15 +361,17 @@ export function Room({ roomId }: { roomId: string }) {
             revealIdeas={revealIdeas}
             api={apiRef.current}
             elements={sceneElements}
-            send={send}
+            reactions={reactions}
+            people={people}
             updateSession={updateSession}
-            recordLocalVote={recordLocalVote}
             setPhase={setPhase}
+            openSpark={() => setSpark((current) => nextSpark(current ?? undefined))}
           />
         )}
       </div>
+      {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
       {error && <div className="error-toast" role="alert">{error}<button onClick={() => setError("")} aria-label="Dismiss error"><X size={16} /></button></div>}
-      <p className="sr-only" aria-live="polite">Session phase: {activeSession.phase}. Connection: {status}. {remoteNotice}</p>
+      <p className="sr-only" aria-live="polite">Step: {activeSession.phase}. Connection: {status}. {remoteNotice}</p>
     </main>
   );
 }
@@ -286,17 +381,17 @@ function LobbyGate({ name, setName, join, status, error }: { name: string; setNa
     <main className="lobby-gate">
       <div className="lobby-gate__brand"><Brand /></div>
       <section className="lobby-ticket">
-        <div className="lobby-ticket__signal"><Radio size={48} strokeWidth={1.5} /><i /><i /><i /></div>
-        <h1>You have a place in this room.</h1>
-        <p>Your name and cursor color exist only inside this encrypted session.</p>
+        <span className="washi washi--corner" aria-hidden="true" />
+        <h1>Pull up a chair ✏️</h1>
+        <p>Your name is only visible to your group. Nobody else, not even the server, can read this notebook.</p>
         <form onSubmit={join}>
-          <label htmlFor="display-name">What should the team call you?</label>
+          <label htmlFor="display-name">What should your group call you?</label>
           <input id="display-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" maxLength={40} autoFocus />
-          <button className="button button--primary button--wide" disabled={status !== "online"}>Enter the room <ArrowRight size={19} /></button>
-          {status !== "online" && <span className="join-status"><Signal size={16} /> Opening encrypted channel…</span>}
+          <button className="button button--primary button--wide" disabled={status !== "online"}>Join the brainstorm <ArrowRight size={19} /></button>
+          {status !== "online" && <span className="join-status"><Signal size={16} /> Opening the encrypted notebook…</span>}
           {error && <p className="form-error" role="alert">{error}</p>}
         </form>
-        <div className="lobby-steps" aria-label="Session phases">{phases.map((phase, index) => <span key={phase.id}><b>{index + 1}</b>{phase.short}</span>)}</div>
+        <div className="lobby-steps" aria-label="How it works">{phases.map((phase, index) => <span key={phase.id}><b>{index + 1}</b>{phase.short}</span>)}</div>
       </section>
     </main>
   );
@@ -305,208 +400,35 @@ function LobbyGate({ name, setName, join, status, error }: { name: string; setNa
 function MissingSecrets() {
   return (
     <main className="missing-room">
-      <LockKeyhole size={42} /><h1>This link is incomplete.</h1>
-      <p>The room key and capability must remain after the <code>#</code> in your invitation link.</p>
-      <a className="button button--primary" href="/">Create a new room</a>
+      <LockKeyhole size={42} /><h1>This link is missing a piece.</h1>
+      <p>The notebook key lives after the <code>#</code> in your invite link. Ask whoever shared it to copy the whole thing.</p>
+      <a className="button button--primary" href="/">Start a new notebook</a>
     </main>
   );
 }
 
 function Connection({ status, queued }: { status: string; queued: number }) {
-  return <span className={`connection connection--${status}`}>{status === "online" ? <Wifi size={16} /> : <WifiOff size={16} />}{status === "online" ? "Encrypted" : queued ? `Offline · ${queued} queued` : status}</span>;
+  return <span className={`connection connection--${status}`} title={status === "online" ? "End-to-end encrypted" : undefined}>{status === "online" ? <Wifi size={15} /> : <WifiOff size={15} />}{status === "online" ? "Live" : queued ? `Offline · ${queued} queued` : status}</span>;
 }
 
-function PhaseBar({ session, role, onAdvance }: { session: SessionState; role: RoomRole; onAdvance: () => void }) {
+function PhaseTabs({ session, role, onAdvance }: { session: SessionState; role: RoomRole; onAdvance: () => void }) {
   const activeIndex = session.phase === "lobby" ? -1 : session.phase === "closed" ? phases.length : phases.findIndex((phase) => phase.id === session.phase);
   return (
-    <nav className="phase-bar" aria-label="Session progress">
+    <nav className="phase-tabs" aria-label="Brainstorm steps">
       <ol>
         {phases.map((phase, index) => (
-          <li key={phase.id} className={index === activeIndex ? "is-active" : index < activeIndex ? "is-complete" : ""} aria-current={index === activeIndex ? "step" : undefined}>
-            <span>{index < activeIndex ? <Check size={15} /> : index + 1}</span><strong>{phase.short}</strong>
+          <li key={phase.id} className={`tab-${index} ${index === activeIndex ? "is-active" : index < activeIndex ? "is-complete" : ""}`} aria-current={index === activeIndex ? "step" : undefined}>
+            <span>{index < activeIndex ? <Check size={13} /> : index + 1}</span><strong>{phase.label}</strong>
           </li>
         ))}
       </ol>
       {session.phase !== "closed" && role === "facilitator" && (
-        <button className="advance-button" onClick={onAdvance}>{session.phase === "lobby" ? "Start session" : session.phase === "commit" ? "Finalize" : "Next phase"}<ArrowRight size={17} /></button>
+        <button className="advance-button" onClick={onAdvance}>{session.phase === "lobby" ? "Start brainstorm" : session.phase === "commit" ? "Close notebook" : "Next step"}<ArrowRight size={16} /></button>
       )}
-      {session.phase === "closed" && <span className="final-chip"><Check size={16} /> Decision finalized</span>}
+      {session.phase === "closed" && <span className="final-chip"><Check size={15} /> Plan saved</span>}
     </nav>
   );
 }
 
-interface DrawerProps {
-  roomId: string;
-  roomKey: string;
-  capability: string;
-  clientId: string;
-  role: RoomRole;
-  session: SessionState;
-  ideas: PrivateIdea[];
-  setIdeas: React.Dispatch<React.SetStateAction<PrivateIdea[]>>;
-  revealIdeas: (ideas: PrivateIdea[]) => Promise<void>;
-  api: any;
-  elements: any[];
-  send: (channel: "scene" | "session" | "control" | "presence", payload: unknown) => Promise<void>;
-  updateSession: (session: SessionState) => void;
-  recordLocalVote: (selections: string[]) => void;
-  setPhase: (phase: SessionPhase) => Promise<void>;
-}
-
-function OutcomeDrawer(props: DrawerProps) {
-  const { session } = props;
-  return (
-    <aside className={`outcome-drawer phase-${session.phase}`} aria-label="Session panel">
-      <div className="drawer-heading">
-        <h2>{phaseTitle(session.phase)}</h2>
-        <p>{session.recipe && session.phase !== "lobby" && session.phase !== "closed" ? session.recipe.phaseGuidance[session.phase] : phaseDescription(session.phase)}</p>
-      </div>
-      {session.phase === "lobby" && <LobbyPanel role={props.role} />}
-      {session.phase === "private-input" && <PrivatePanel ideas={props.ideas} setIdeas={props.setIdeas} />}
-      {session.phase === "reveal" && <RevealPanel ideas={props.ideas} reveal={props.revealIdeas} />}
-      {session.phase === "cluster" && <ClusterPanel />}
-      {session.phase === "vote" && <VotePanel {...props} />}
-      {(session.phase === "commit" || session.phase === "closed") && <CommitPanel {...props} />}
-      <AttachmentsPanel roomId={props.roomId} roomKey={props.roomKey} capability={props.capability} role={props.role} session={props.session} updateSession={props.updateSession} />
-    </aside>
-  );
-}
-
-function LobbyPanel({ role }: { role: RoomRole }) {
-  return <div className="drawer-body lobby-panel"><div className="privacy-seal"><LockKeyhole size={24} /><strong>The server cannot read this room.</strong><span>Content is encrypted before it leaves each browser.</span></div><p>{role === "facilitator" ? "When everyone is here, start the first private thinking pass from the phase bar." : "The facilitator will begin when everyone is ready."}</p></div>;
-}
-
-function PrivatePanel({ ideas, setIdeas }: { ideas: PrivateIdea[]; setIdeas: React.Dispatch<React.SetStateAction<PrivateIdea[]>> }) {
-  const [draft, setDraft] = useState("");
-  function add() {
-    if (!draft.trim()) return;
-    setIdeas((current) => [...current, { id: crypto.randomUUID(), text: draft.trim() }]);
-    setDraft("");
-  }
-  return (
-    <div className="drawer-body">
-      <div className="local-only"><EyeOff size={17} /><span>Only on this device</span></div>
-      <div className="idea-composer">
-        <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === "Enter") add(); }} placeholder="One thought at a time…" maxLength={280} rows={4} />
-        <button className="button button--ink" onClick={add} disabled={!draft.trim()}><Plus size={18} /> Add private idea</button>
-      </div>
-      <div className="private-ideas">
-        {ideas.length === 0 && <p className="empty-copy">Your ideas will stack here. Nothing is shared until you choose reveal.</p>}
-        {ideas.map((idea, index) => <div className="private-idea" key={idea.id}><span>{index + 1}</span><p>{idea.text}</p><button onClick={() => setIdeas((current) => current.filter((item) => item.id !== idea.id))} aria-label="Delete idea"><Trash2 size={15} /></button></div>)}
-      </div>
-    </div>
-  );
-}
-
-function RevealPanel({ ideas, reveal }: { ideas: PrivateIdea[]; reveal: (ideas: PrivateIdea[]) => Promise<void> }) {
-  const [selected, setSelected] = useState<string[]>([]);
-  const chosen = ideas.filter((idea) => selected.includes(idea.id));
-  return (
-    <div className="drawer-body">
-      <div className="boundary-note"><Eye size={18} /><p><strong>Reveal is permanent.</strong> Selected ideas will enter the shared encrypted canvas.</p></div>
-      {ideas.length === 0 ? <p className="empty-copy">You have no private ideas waiting. You can still help cluster what others reveal.</p> : (
-        <div className="reveal-list">
-          {ideas.map((idea) => <label key={idea.id}><input type="checkbox" checked={selected.includes(idea.id)} onChange={() => setSelected((current) => current.includes(idea.id) ? current.filter((id) => id !== idea.id) : [...current, idea.id])} /><span>{idea.text}</span></label>)}
-          <button className="button button--signal button--wide" disabled={!chosen.length} onClick={() => { void reveal(chosen); setSelected([]); }}>Reveal {chosen.length || "selected"} <ArrowRight size={18} /></button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ClusterPanel() {
-  return <div className="drawer-body cluster-help"><p>Move related notes together. Draw a frame around each group and give the pattern a plain-language name.</p><ul><li><span /> Look for repeated needs</li><li><span /> Keep disagreement visible</li><li><span /> Name the idea, not the people</li></ul><div className="cluster-tip"><strong>Tip</strong><span>Hold Shift to select several notes, then drag them as one group.</span></div></div>;
-}
-
-function VotePanel({ clientId, session, api, elements, send, recordLocalVote }: DrawerProps) {
-  const [selected, setSelected] = useState<string[]>(session.submittedVotes[clientId] ?? []);
-  const submitted = Boolean(session.submittedVotes[clientId]);
-  const voteCount = session.recipe?.voteCount ?? 3;
-  function captureSelection() {
-    const ids = Object.keys(api?.getAppState().selectedElementIds ?? {});
-    setSelected(ids.slice(0, voteCount));
-  }
-  async function submit() {
-    recordLocalVote(selected);
-    await send("session", { type: "vote", clientId, selections: selected });
-  }
-  return (
-    <div className="drawer-body vote-panel">
-      <div className="vote-counter"><strong>{selected.length}</strong><span>of {voteCount} votes placed</span></div>
-      <p>Select up to {voteCount} objects on the canvas, then add that selection to your ballot.</p>
-      <button className="button button--ink button--wide" onClick={captureSelection} disabled={submitted}>Use current selection</button>
-      <div className="ballot">
-        {selected.map((id) => <div key={id}><span className="vote-dot" /><span>{elementLabel(elements.find((element) => element.id === id), elements)}</span><button onClick={() => setSelected((current) => current.filter((item) => item !== id))} disabled={submitted}><X size={15} /></button></div>)}
-        {!selected.length && <span className="empty-copy">Your ballot is empty.</span>}
-      </div>
-      <button className="button button--signal button--wide" onClick={() => void submit()} disabled={!selected.length || submitted}>{submitted ? <><Check size={18} /> Ballot submitted</> : "Submit private ballot"}</button>
-      <small>{Object.keys(session.submittedVotes).length} ballots submitted. Results appear when voting closes.</small>
-    </div>
-  );
-}
-
-function CommitPanel({ roomId, role, session, elements, api, updateSession, setPhase }: DrawerProps) {
-  const decision = session.decision;
-  const editable = role !== "viewer" && session.phase !== "closed";
-  const decisionField = recipeField(session.recipe, "decision");
-  const rationaleField = recipeField(session.recipe, "rationale");
-  const dissentField = recipeField(session.recipe, "dissent");
-  const actionsField = recipeField(session.recipe, "actions");
-  function update(field: keyof typeof decision, value: unknown) {
-    updateSession({ ...session, decision: { ...decision, [field]: value } });
-  }
-  function addAction() {
-    const action: ActionItem = { id: crypto.randomUUID(), description: "", owner: "", dueDate: "", status: "open", sourceElementIds: [] };
-    update("actions", [...decision.actions, action]);
-  }
-  function updateAction(id: string, field: keyof ActionItem, value: string | string[]) {
-    update("actions", decision.actions.map((action) => action.id === id ? { ...action, [field]: value } : action));
-  }
-  const requiredComplete = [decisionField, rationaleField, dissentField].every((field) => !field.required || String(decision[field.id]).trim());
-  return (
-    <div className="drawer-body commit-panel">
-      {session.votesRevealed && Object.keys(decision.voteSummary).length > 0 && <VoteResults summary={decision.voteSummary} elements={elements} />}
-      <label>{decisionField.label}{decisionField.required && <span aria-label="required"> *</span>}<textarea value={decision.decision} onChange={(event) => update("decision", event.target.value)} disabled={!editable} placeholder={decisionField.placeholder} rows={3} /></label>
-      <label>{rationaleField.label}{rationaleField.required && <span aria-label="required"> *</span>}<textarea value={decision.rationale} onChange={(event) => update("rationale", event.target.value)} disabled={!editable} placeholder={rationaleField.placeholder} rows={3} /></label>
-      <label>{dissentField.label}{dissentField.required && <span aria-label="required"> *</span>}<textarea value={decision.dissent} onChange={(event) => update("dissent", event.target.value)} disabled={!editable} placeholder={dissentField.placeholder} rows={2} /></label>
-      <div className="actions-heading"><strong>{actionsField.label}</strong>{editable && <button onClick={addAction}><Plus size={16} /> Add</button>}</div>
-      <div className="action-list">
-        {decision.actions.map((action) => <div className="action-row" key={action.id}><input aria-label="Action description" value={action.description} onChange={(event) => updateAction(action.id, "description", event.target.value)} disabled={!editable} placeholder={actionsField.placeholder} /><input aria-label="Action owner" value={action.owner} onChange={(event) => updateAction(action.id, "owner", event.target.value)} disabled={!editable} placeholder="Owner" /><input aria-label="Due date" type="date" value={action.dueDate} onChange={(event) => updateAction(action.id, "dueDate", event.target.value)} disabled={!editable} /><button className="action-link" type="button" disabled={!editable} onClick={() => updateAction(action.id, "sourceElementIds", Object.keys(api?.getAppState().selectedElementIds ?? {}))}><Link2 size={14} /> {action.sourceElementIds.length ? `${action.sourceElementIds.length} linked` : "Link selection"}</button></div>)}
-      </div>
-      {role === "facilitator" && session.phase === "commit" && <button className="button button--signal button--wide" onClick={() => void setPhase("closed")} disabled={!requiredComplete}><LockKeyhole size={18} /> Finalize decision</button>}
-      {session.phase === "closed" && <ExportActions roomId={roomId} session={session} elements={elements} />}
-    </div>
-  );
-}
-
-function VoteResults({ summary, elements }: { summary: Record<string, number>; elements: any[] }) {
-  const results = Object.entries(summary).sort((a, b) => b[1] - a[1]);
-  return <section className="vote-results"><h3>Voting signal</h3>{results.map(([id, count], index) => <div key={id}><span className={`result-rank result-rank--${index + 1}`}>{index + 1}</span><strong>{elementLabel(elements.find((element) => element.id === id), elements)}</strong><b>{count}</b></div>)}</section>;
-}
-
-function ExportActions({ roomId, session, elements }: { roomId: string; session: SessionState; elements: any[] }) {
-  const bundle = exportBundle(roomId, session, elements);
-  function download(name: string, blob: Blob) { const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
-  async function image(kind: "png" | "svg") {
-    const appState = { exportWithDarkMode: false, exportBackground: true } as any;
-    if (kind === "png") download("impeccable-board.png", await exportToBlob({ elements, appState, files: null, mimeType: "image/png" }));
-    else download("impeccable-board.svg", new Blob([(await exportToSvg({ elements, appState, files: null })).outerHTML], { type: "image/svg+xml" }));
-  }
-  return (
-    <section className="exports"><h3>Take the outcome with you.</h3><div>
-      <button onClick={() => download("decision.json", new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" }))}><FileJson size={18} /> JSON</button>
-      <button onClick={() => download("decision.md", new Blob([decisionMarkdown(session)], { type: "text/markdown" }))}><FileText size={18} /> Markdown</button>
-      <button onClick={() => download("github-issues.json", new Blob([JSON.stringify(githubIssueBundle(roomId, session), null, 2)], { type: "application/json" }))}><Github size={18} /> GitHub issues</button>
-      <button onClick={() => download("linear-actions.md", new Blob([linearMarkdown(session)], { type: "text/markdown" }))}><FileText size={18} /> Linear Markdown</button>
-      <button onClick={() => download("board.excalidraw", new Blob([JSON.stringify(excalidrawExportDocument(session, elements, location.origin), null, 2)], { type: "application/json" }))}><Download size={18} /> Excalidraw</button>
-      <button onClick={() => void image("png")}><Download size={18} /> PNG</button>
-      <button onClick={() => void image("svg")}><Download size={18} /> SVG</button>
-    </div>{session.decision.actions.length > 0 && <details className="issue-handoffs"><summary>Copy individual action issues</summary>{session.decision.actions.map((action) => { const issue = actionIssue(action, session); return <div key={action.id}><span>{issue.title}</span><button onClick={() => void navigator.clipboard.writeText(issue.body)}><Copy size={14} /> Copy body</button></div>; })}</details>}</section>
-  );
-}
-
-function phaseTitle(phase: SessionPhase): string { return ({ lobby: "Gather the room", "private-input": "Make space to think", reveal: "Choose what becomes shared", cluster: "Turn signals into patterns", vote: "Place your signal", commit: "Write the outcome", closed: "Decision captured" })[phase]; }
-function phaseDescription(phase: SessionPhase): string { return ({ lobby: "Start only when the people and the question are ready.", "private-input": "Write without watching anyone else. These ideas never leave this device.", reveal: "Publish deliberately. Unrevealed ideas remain yours alone.", cluster: "Move, name, connect and preserve the disagreements.", vote: "Select the ideas that best answer the room's question.", commit: "A decision without a reason disappears. Record both.", closed: "The board is now read-only and ready to export." })[phase]; }
 function hash(value: string): number { return [...value].reduce((total, char) => ((total << 5) - total) + char.charCodeAt(0), 0); }
 function initials(value: string): string { return value.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase(); }
-function elementLabel(element?: any, elements: any[] = []): string { if (!element) return "Canvas object"; if (element.type === "text") return element.text?.slice(0, 48) || "Text"; if (element.type === "rectangle" && String(element.id).startsWith("note-")) { const text = elements.find((candidate) => candidate.id === `text-${String(element.id).slice(5)}`); return text?.text?.slice(0, 48) || "Note"; } if (element.type === "frame") return element.name?.slice(0, 48) || "Cluster"; return `${element.type?.[0]?.toUpperCase() ?? ""}${element.type?.slice(1) ?? "Canvas object"}`; }

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A completely free, server-blind decision whiteboard. React frontend, Jakarta EE backend on WildFly.",
+  "description": "A free, end-to-end encrypted brainstorming notebook for student project teams. React frontend, Jakarta EE backend on WildFly.",
   "license": "AGPL-3.0-only",
   "scripts": {
     "dev": "node node_modules/vite/bin/vite.js",
@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
-    "@fontsource-variable/bricolage-grotesque": "^5.2.8",
+    "@fontsource-variable/caveat": "^5.3.1",
     "@fontsource-variable/public-sans": "^5.2.8",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",

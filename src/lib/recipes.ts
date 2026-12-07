@@ -1,13 +1,14 @@
 import type { DecisionRecipe, OutcomeFieldId, RecipeOutcomeField, RecipePhase } from "../../shared/protocol";
 
-const phaseIds: RecipePhase[] = ["private-input", "reveal", "cluster", "vote", "commit"];
+// A "recipe" is a project kit: guidance for each step plus the labels of the plan fields.
+const phaseIds: RecipePhase[] = ["private-input", "reveal", "cluster", "commit"];
 const outcomeIds: OutcomeFieldId[] = ["decision", "rationale", "dissent", "actions"];
 
 const defaultFields: RecipeOutcomeField[] = [
-  { id: "decision", label: "Decision", placeholder: "We will…", required: true },
-  { id: "rationale", label: "Rationale", placeholder: "Because…", required: true },
-  { id: "dissent", label: "Risks or dissent", placeholder: "We still need to watch…", required: false },
-  { id: "actions", label: "Actions", placeholder: "Next step", required: false }
+  { id: "decision", label: "Our big idea", placeholder: "We're going to build / write / make…", required: true },
+  { id: "rationale", label: "Why it's worth doing", placeholder: "Because…", required: false },
+  { id: "dissent", label: "Open questions", placeholder: "We still need to figure out…", required: false },
+  { id: "actions", label: "Tasks", placeholder: "Next step", required: false }
 ];
 
 function recipe(
@@ -15,7 +16,6 @@ function recipe(
   name: string,
   description: string,
   questionPrompt: string,
-  voteCount: number,
   guidance: Record<RecipePhase, string>,
   fields: Partial<Record<OutcomeFieldId, Partial<RecipeOutcomeField>>> = {}
 ): DecisionRecipe {
@@ -25,7 +25,6 @@ function recipe(
     name,
     description,
     questionPrompt,
-    voteCount,
     phaseGuidance: guidance,
     outcomeFields: defaultFields.map((field) => ({ ...field, ...fields[field.id], id: field.id }))
   };
@@ -33,63 +32,56 @@ function recipe(
 
 export const builtInRecipes: DecisionRecipe[] = [
   recipe(
-    "product-tradeoff",
-    "Product tradeoff",
-    "Compare options without hiding costs or dissent.",
-    "Which option best balances user value, effort, risk, and reversibility?",
-    3,
+    "group-project-kickoff",
+    "Group project kickoff",
+    "Pick a topic everyone is excited about and split the work fairly.",
+    "What should our group project be about?",
     {
-      "private-input": "Write one benefit, cost, risk, or unknown per note.",
-      reveal: "Reveal the evidence you want the group to consider.",
-      cluster: "Group evidence by option and label tradeoffs plainly.",
-      vote: "Vote for the evidence and options that should drive the decision.",
-      commit: "Name the chosen option, why it wins, and what would reverse it."
-    }
+      "private-input": "Write every topic you'd enjoy, one per note. Weird ideas welcome.",
+      reveal: "Share the ideas you'd actually want to spend a month on.",
+      cluster: "Group similar topics, then stamp the ones that excite you.",
+      commit: "Write down the topic, who does what, and when it's due."
+    },
+    { decision: { label: "Our topic" } }
   ),
   recipe(
-    "retrospective-action-plan",
-    "Retrospective action plan",
-    "Turn reflection into a small number of owned improvements.",
-    "What should we change after this cycle?",
-    3,
+    "hackathon-sprint",
+    "Hackathon idea sprint",
+    "Go from a blank page to a buildable idea in under an hour.",
+    "What could we build this weekend?",
     {
-      "private-input": "Capture what helped, what hurt, and what surprised you.",
-      reveal: "Share the signals that matter most, not every passing thought.",
-      cluster: "Group notes into recurring patterns and system causes.",
-      vote: "Vote for changes with the best impact-to-effort ratio.",
-      commit: "Choose a few experiments with owners and review dates."
+      "private-input": "Think of problems you or your friends have. One per note, fast.",
+      reveal: "Share the problems worth solving, plus any wild solutions.",
+      cluster: "Group by problem and stamp the ideas you could demo by Sunday.",
+      commit: "Name the idea, the smallest demo, and who builds which part."
     },
-    { decision: { label: "Improvement plan", placeholder: "This cycle we will change…" } }
+    { decision: { label: "What we're building" }, rationale: { label: "Who it helps" }, dissent: { label: "Risky bits" } }
   ),
   recipe(
-    "risk-review",
-    "Risk review",
-    "Surface uncertainty, rank exposure, and agree mitigations.",
-    "Which risks could prevent this plan from succeeding?",
-    4,
+    "research-paper",
+    "Research paper plan",
+    "Narrow a broad subject into one question you can answer.",
+    "What question will our paper answer?",
     {
-      "private-input": "Write threats, failure modes, assumptions, and early warnings.",
-      reveal: "Reveal risks independently before discussing likelihood.",
-      cluster: "Group risks by cause, impact, and shared mitigation.",
-      vote: "Vote for the risks needing active treatment now.",
-      commit: "Record accepted risks, mitigations, triggers, and owners."
+      "private-input": "Note questions, sources you know, and angles that interest you.",
+      reveal: "Share questions you could find real sources for.",
+      cluster: "Group by theme and spot the question with the best evidence.",
+      commit: "Write the research question, the thesis, and who reads what."
     },
-    { dissent: { label: "Accepted risks", placeholder: "We knowingly accept…", required: true } }
+    { decision: { label: "Research question" }, rationale: { label: "Working thesis" }, dissent: { label: "Sources to find" } }
   ),
   recipe(
-    "technical-decision-record",
-    "Technical decision record",
-    "Capture context, alternatives, consequences, and follow-through.",
-    "Which technical approach should we adopt, and why?",
-    3,
+    "class-presentation",
+    "Class presentation",
+    "Plan the story, the slides, and who presents each part.",
+    "What story should our presentation tell?",
     {
-      "private-input": "Capture constraints, quality attributes, and candidate approaches.",
-      reveal: "Reveal evidence and assumptions before advocating a solution.",
-      cluster: "Organize notes by approach, constraint, and consequence.",
-      vote: "Vote for the evidence and approach that best fit the constraints.",
-      commit: "Record the decision, rationale, consequences, and follow-up work."
+      "private-input": "Write points, examples, and visuals that could go in the talk.",
+      reveal: "Share the points the audience must remember.",
+      cluster: "Group points into sections and order them into a story.",
+      commit: "Lock the outline and assign each section to a presenter."
     },
-    { dissent: { label: "Consequences and dissent", placeholder: "This choice means…" } }
+    { decision: { label: "Main message" }, rationale: { label: "Outline" }, dissent: { label: "Things to rehearse" } }
   )
 ];
 
@@ -101,13 +93,13 @@ function cleanText(value: unknown, field: string, maxLength: number): string {
 }
 
 export function parseRecipe(value: unknown): DecisionRecipe {
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Recipe must be a JSON object.");
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Kit must be a JSON object.");
   const input = value as Record<string, unknown>;
-  if (input.schemaVersion !== 1) throw new Error("Only recipe schema version 1 is supported.");
+  if (input.schemaVersion !== 1) throw new Error("Only kit schema version 1 is supported.");
   const phaseGuidanceInput = input.phaseGuidance as Record<string, unknown> | undefined;
-  if (!phaseGuidanceInput || typeof phaseGuidanceInput !== "object") throw new Error("Recipe phase guidance is missing.");
+  if (!phaseGuidanceInput || typeof phaseGuidanceInput !== "object") throw new Error("Kit phase guidance is missing.");
   const phaseGuidance = Object.fromEntries(phaseIds.map((phase) => [phase, cleanText(phaseGuidanceInput[phase], `${phase} guidance`, 280)])) as Record<RecipePhase, string>;
-  if (!Array.isArray(input.outcomeFields)) throw new Error("Recipe outcome fields are missing.");
+  if (!Array.isArray(input.outcomeFields)) throw new Error("Kit plan fields are missing.");
   const fieldsById = new Map<string, Record<string, unknown>>();
   for (const candidate of input.outcomeFields) {
     if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
@@ -117,7 +109,7 @@ export function parseRecipe(value: unknown): DecisionRecipe {
   }
   const outcomeFields = outcomeIds.map((id) => {
     const field = fieldsById.get(id);
-    if (!field) throw new Error(`Recipe outcome field ${id} is missing.`);
+    if (!field) throw new Error(`Kit plan field ${id} is missing.`);
     return {
       id,
       label: cleanText(field.label, `${id} label`, 60),
@@ -125,15 +117,12 @@ export function parseRecipe(value: unknown): DecisionRecipe {
       required: Boolean(field.required)
     };
   });
-  const voteCount = Number(input.voteCount);
-  if (!Number.isInteger(voteCount) || voteCount < 1 || voteCount > 10) throw new Error("Vote count must be a whole number from 1 to 10.");
   return {
     schemaVersion: 1,
-    id: cleanText(input.id, "Recipe id", 80).toLowerCase().replace(/[^a-z0-9-]/g, "-"),
-    name: cleanText(input.name, "Recipe name", 80),
-    description: cleanText(input.description, "Recipe description", 240),
+    id: cleanText(input.id, "Kit id", 80).toLowerCase().replace(/[^a-z0-9-]/g, "-"),
+    name: cleanText(input.name, "Kit name", 80),
+    description: cleanText(input.description, "Kit description", 240),
     questionPrompt: cleanText(input.questionPrompt, "Question prompt", 240),
-    voteCount,
     phaseGuidance,
     outcomeFields
   };
