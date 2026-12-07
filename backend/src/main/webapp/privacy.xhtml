@@ -14,9 +14,9 @@
       </header>
       <section class="server-view">
         <div class="server-stats">
-          <div class="server-stat"><b>#{serverView.notebooks}</b><span>open notebooks</span></div>
+          <div class="server-stat"><b>#{serverView.notebooks}</b><span>open #{serverView.notebooks == 1 ? "notebook" : "notebooks"}</span></div>
           <div class="server-stat"><b>#{serverView.connected}</b><span>#{serverView.connected == 1 ? "person" : "people"} connected now</span></div>
-          <div class="server-stat"><b>#{serverView.encryptedEvents}</b><span>encrypted changes stored</span></div>
+          <div class="server-stat"><b>#{serverView.encryptedEvents}</b><span>encrypted #{serverView.encryptedEvents == 1 ? "change" : "changes"} stored</span></div>
           <div class="server-stat"><b>#{serverView.encryptedStorage}</b><span>encrypted attachments</span></div>
         </div>
         <div class="server-panel server-panel--sees">

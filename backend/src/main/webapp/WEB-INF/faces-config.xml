@@ -3,4 +3,11 @@
               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
               xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-facesconfig_4_1.xsd"
               version="4.1">
+  <!-- Serve .xhtml views as HTML5: no XML declaration in front of the DOCTYPE. -->
+  <faces-config-extension>
+    <facelets-processing>
+      <file-extension>.xhtml</file-extension>
+      <process-as>html5</process-as>
+    </facelets-processing>
+  </faces-config-extension>
 </faces-config>

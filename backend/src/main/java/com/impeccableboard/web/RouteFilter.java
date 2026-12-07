@@ -32,7 +32,9 @@ public class RouteFilter extends HttpFilter {
             // Pages are built per request and may hold one-time links: never cache them.
             response.setHeader("Cache-Control", "no-store");
         }
-        if (path.startsWith("/WEB-INF") || path.startsWith("/META-INF")) {
+        // /resources holds Faces composite components and styles; Faces serves them at
+        // /jakarta.faces.resource/..., so the raw files are never pages of their own.
+        if (path.startsWith("/WEB-INF") || path.startsWith("/META-INF") || path.startsWith("/resources/")) {
             response.sendError(404);
             return;
         }
