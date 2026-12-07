@@ -4,12 +4,23 @@ function escapeText(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([,;])/g, "\\$1");
 }
 
-/** RFC 5545 lines must be folded at 75 octets; continuation lines start with a space. */
+/**
+ * RFC 5545 lines must be folded at 75 octets; continuation lines start with a space.
+ * Count UTF-8 bytes and split only between code points so emoji and accents survive.
+ */
+const encoder = new TextEncoder();
 function fold(line: string): string {
   const parts: string[] = [];
-  let rest = line;
-  while (rest.length > 74) { parts.push(rest.slice(0, 74)); rest = rest.slice(74); }
-  parts.push(rest);
+  let current = "";
+  let bytes = 0;
+  for (const char of line) {
+    const size = encoder.encode(char).length;
+    const limit = parts.length ? 74 : 75;
+    if (bytes + size > limit) { parts.push(current); current = ""; bytes = 0; }
+    current += char;
+    bytes += size;
+  }
+  parts.push(current);
   return parts.join("\r\n ");
 }
 

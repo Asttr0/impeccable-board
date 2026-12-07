@@ -128,6 +128,15 @@ describe("project exports", () => {
     expect(ics).toContain("DTEND;VALUE=DATE:20270116");
     expect(ics).toContain("Interview canteen staff\\, then summarize\\; quickly (Noor)");
     expect(ics).not.toContain("Done already");
-    expect(ics.split("\r\n").every((line) => line.length <= 75)).toBe(true);
+    expect(ics.split("\r\n").every((line) => new TextEncoder().encode(line).length <= 75)).toBe(true);
+  });
+
+  it("folds long multilingual lines by UTF-8 bytes without splitting emoji", () => {
+    const long = { ...session, decision: { ...session.decision, decision: "Карта пищевых отходов 🍎🍌🍇 для кампуса и общежитий 🚲📚 ".repeat(3) } };
+    const lines = projectCalendar("room-1", long).split("\r\n");
+    expect(lines.every((line) => new TextEncoder().encode(line).length <= 75)).toBe(true);
+    expect(lines.join("").includes("\uFFFD")).toBe(false);
+    const unfolded = projectCalendar("room-1", long).replace(/\r\n /g, "");
+    expect(unfolded).toContain("🍎🍌🍇");
   });
 });
