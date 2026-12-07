@@ -52,6 +52,27 @@ public class RoomStore {
         return room == null ? Optional.empty() : Optional.ofNullable(room.authorize(capability, clock.millis()));
     }
 
+    /** A room that exists and has not expired, for the notebook page. Only lifetimes are known here. */
+    @Transactional(Transactional.TxType.SUPPORTS)
+    public Optional<Room> findLive(String roomId) {
+        if (roomId == null || !roomId.matches("[a-fA-F0-9-]{36}")) return Optional.empty();
+        Room room = em.find(Room.class, roomId);
+        return room == null || room.getExpiresAt() <= clock.millis() ? Optional.empty() : Optional.of(room);
+    }
+
+    /** Counts for the public "what the server sees" page. None of them reveal content. */
+    public record Totals(long notebooks, long encryptedEvents, long encryptedAttachmentBytes) {
+    }
+
+    @Transactional(Transactional.TxType.SUPPORTS)
+    public Totals totals() {
+        long rooms = em.createQuery("SELECT COUNT(r) FROM Room r WHERE r.expiresAt > :now", Long.class)
+                .setParameter("now", clock.millis()).getSingleResult();
+        long events = em.createQuery("SELECT COUNT(e) FROM StoredEvent e", Long.class).getSingleResult();
+        Long bytes = em.createQuery("SELECT SUM(a.size) FROM Attachment a", Long.class).getSingleResult();
+        return new Totals(rooms, events, bytes == null ? 0 : bytes);
+    }
+
     /**
      * Appends an event if the room still exists and has not expired. The room row
      * is read with a shared lock, so a concurrent delete or prune cannot leave an

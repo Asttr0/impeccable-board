@@ -49,7 +49,6 @@ export function Drawer(props: DrawerProps) {
   return (
     <aside className={`notebook-drawer phase-${session.phase}`} aria-label="Session notebook">
       <div className="drawer-heading">
-        <span className="washi" aria-hidden="true" />
         {session.recipe && <small>{session.recipe.name}</small>}
         <h2>{title}</h2>
         <p>{guidance}</p>

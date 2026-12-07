@@ -3,10 +3,11 @@ import { projectCalendar } from "../src/lib/calendar";
 import { decisionMarkdown } from "../src/lib/exports";
 import { elementLabel, noteSkeleton, pairNoteText } from "../src/lib/notes";
 import { applyReaction, hottest, isReactionMessage, reactionCounts } from "../src/lib/reactions";
-import { builtInRecipes } from "../src/lib/recipes";
+import { readFileSync } from "node:fs";
+import type { DecisionRecipe } from "../shared/protocol";
 import { createSession, daysUntil, nextPhase, normalizeSession } from "../src/lib/session";
-import { nextSpark, sparks } from "../src/lib/sparks";
-import { templateSkeletons, templates } from "../src/lib/templates";
+import { loadSparks, nextSpark, type Spark } from "../src/lib/sparks";
+import { instantiateTemplate } from "../src/lib/templates";
 
 describe("brainstorm flow", () => {
   it("runs solo → share → group → plan → closed with no voting step", () => {
@@ -59,28 +60,49 @@ describe("sticky notes and templates", () => {
     expect(elementLabel(paired[1], paired)).toBe("Pizza app");
   });
 
-  it("builds every template with unique ids and frames that only hold their own notes", () => {
-    for (const template of templates) {
-      const skeletons = templateSkeletons(template.id, 0, 0, "Campus food");
-      const ids = skeletons.map((item) => item.id);
-      expect(new Set(ids).size).toBe(ids.length);
-      for (const frame of skeletons.filter((item) => item.type === "frame")) {
-        for (const child of frame.children) expect(ids).toContain(child);
-      }
-      expect(skeletons.some((item) => item.type === "rectangle")).toBe(true);
-    }
+  it("places a server template: moved, fresh ids, frame children kept, topic filled in", () => {
+    const fromServer = [
+      { type: "ellipse", id: "center-1", x: 280, y: 230, label: { text: "{{topic}}" } },
+      { type: "rectangle", id: "note-t-2", x: 20, y: 24 },
+      { type: "frame", id: "frame-3", x: 0, y: 0, children: ["note-t-2"] }
+    ];
+    const placed = instantiateTemplate(fromServer, 100, 50, "Campus food", "abc");
+    expect(placed.map((item) => item.id)).toEqual(["center-1-abc", "note-t-2-abc", "frame-3-abc"]);
+    expect(placed[1]).toMatchObject({ x: 120, y: 74 });
+    expect(placed[2].children).toEqual(["note-t-2-abc"]);
+    expect(placed[0].label.text).toBe("Campus food");
+    expect(fromServer[0].label.text).toBe("{{topic}}");
+    expect(instantiateTemplate(fromServer, 0, 0, "  ")[0].label.text).toBe("Our topic");
+    expect(placed[1].id.startsWith("note-")).toBe(true);
+  });
+
+  it("makes sticky notes with the note-<id> naming", () => {
     expect(noteSkeleton({ id: "x", x: 0, y: 0, text: "hi" }).id).toBe("note-x");
   });
 
   it("never repeats the current spark", () => {
+    const sparks: Spark[] = [{ kind: "what-if", text: "A" }, { kind: "flip", text: "B" }, { kind: "mashup", text: "C" }];
     const first = sparks[0];
-    for (let i = 0; i < 20; i++) expect(nextSpark(first, () => i / 20).text).not.toBe(first.text);
+    for (let i = 0; i < 20; i++) expect(nextSpark(sparks, first, () => i / 20)?.text).not.toBe(first.text);
+    expect(nextSpark([first], first)).toBeNull();
+  });
+
+  it("reads the spark deck served by the Java server", async () => {
+    const fake = (async () => new Response(JSON.stringify({
+      kinds: { "what-if": ["What if…", "💭"] },
+      sparks: [{ kind: "what-if", text: "No internet?" }, { kind: "unknown", text: "dropped" }]
+    }))) as unknown as typeof fetch;
+    const deck = await loadSparks(fake);
+    expect(deck.kinds["what-if"]).toEqual({ label: "What if…", emoji: "💭" });
+    expect(deck.sparks).toEqual([{ kind: "what-if", text: "No internet?" }]);
   });
 });
 
+const kits = JSON.parse(readFileSync(new URL("../shared/fixtures/project-kits.json", import.meta.url), "utf8")) as DecisionRecipe[];
+
 describe("project exports", () => {
   const session = {
-    ...createSession("What should our group project be about?", builtInRecipes[0]),
+    ...createSession("What should our group project be about?", kits[0]),
     deadline: "2027-01-15",
     decision: {
       ...createSession("What should our group project be about?").decision,

@@ -1,11 +1,10 @@
 import { Plus, Shuffle, X } from "lucide-react";
-import { sparkKinds, type Spark } from "../../lib/sparks";
+import type { Spark, SparkKinds } from "../../lib/sparks";
 
-export function SparkCard({ spark, onShuffle, onClose, onPin }: { spark: Spark; onShuffle: () => void; onClose: () => void; onPin?: () => void }) {
-  const kind = sparkKinds[spark.kind];
+export function SparkCard({ spark, kinds, onShuffle, onClose, onPin }: { spark: Spark; kinds: SparkKinds; onShuffle: () => void; onClose: () => void; onPin?: () => void }) {
+  const kind = kinds[spark.kind];
   return (
     <section className="spark-card" aria-live="polite" aria-label="Idea spark">
-      <span className="spark-card__tape" aria-hidden="true" />
       <header><span>{kind.emoji} {kind.label}</span><button onClick={onClose} aria-label="Close spark"><X size={16} /></button></header>
       <p>{spark.text}</p>
       <footer>

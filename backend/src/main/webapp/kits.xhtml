@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui:composition template="/WEB-INF/templates/page.xhtml"
+                xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:nb="jakarta.faces.composite/nb">
+  <ui:define name="title">Project kits — Impeccable Board</ui:define>
+  <ui:define name="body">
+    <main class="paper-page">
+      <ui:include src="/WEB-INF/templates/nav.xhtml"/>
+      <header class="page-head">
+        <h1>Project <span>kits</span></h1>
+        <p>A kit gives your notebook a starter question, a tip for each of the four steps, and names for the plan fields. Pick one, tweak it on the start page, or export it as JSON and share it with your class.</p>
+      </header>
+      <section class="kit-grid">
+        <ui:repeat value="#{kits.all}" var="kit">
+          <article class="kit-card">
+            <h2>#{kit.name}</h2>
+            <p>#{kit.description}</p>
+            <blockquote>“#{kit.questionPrompt}”</blockquote>
+            <ol class="kit-steps">
+              <ui:repeat value="#{kit.steps}" var="step">
+                <li><b>#{step.key}</b><span>#{step.value}</span></li>
+              </ui:repeat>
+            </ol>
+            <div class="kit-fields" aria-label="Plan fields">
+              <ui:repeat value="#{kit.outcomeFields}" var="field"><span>#{field.label}</span></ui:repeat>
+            </div>
+            <div class="kit-card__actions">
+              <h:link outcome="/index" styleClass="button button--primary" value="Use this kit">
+                <f:param name="kit" value="#{kit.id}"/>
+              </h:link>
+              <a class="button button--ghost" href="#{request.contextPath}/api/kits/#{kit.id}" download="#{kit.id}.json"><nb:icon name="download" size="16"/> JSON</a>
+            </div>
+          </article>
+        </ui:repeat>
+      </section>
+      <ui:include src="/WEB-INF/templates/footer.xhtml"/>
+    </main>
+  </ui:define>
+</ui:composition>

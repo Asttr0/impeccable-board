@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui:composition template="/WEB-INF/templates/page.xhtml"
+                xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:nb="jakarta.faces.composite/nb">
+  <ui:define name="title">Something went wrong — Impeccable Board</ui:define>
+  <ui:define name="body">
+    <main class="missing-room">
+      <nb:icon name="server-off" size="42"/>
+      <h1>Oops, a smudge</h1>
+      <p>Something went wrong on our side, or this page sat open for too long. Your notebooks are safe: go back and try again.</p>
+      <a class="button button--primary" href="#{request.contextPath}/">Back to the start</a>
+    </main>
+  </ui:define>
+</ui:composition>

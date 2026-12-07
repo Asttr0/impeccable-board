@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui:composition template="/WEB-INF/templates/page.xhtml"
+                xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:p="jakarta.faces.passthrough"
+                xmlns:nb="jakarta.faces.composite/nb">
+  <ui:define name="metadata">
+    <f:metadata>
+      <f:viewParam name="kit" value="#{landing.kitParam}"/>
+      <f:viewAction action="#{landing.applyKitParam}"/>
+    </f:metadata>
+  </ui:define>
+
+  <ui:define name="body">
+    <main class="landing">
+      <ui:include src="/WEB-INF/templates/nav.xhtml"/>
+
+      <section class="hero">
+        <div class="hero__copy">
+          <h1>Big ideas start<br/><span>on scrap paper.</span></h1>
+          <p>A shared notebook for group projects. Brainstorm solo, share all at once, react with stickers, and walk out with a plan and deadlines.</p>
+          <div class="truth-line" aria-label="Product promises">
+            <span><nb:icon name="lock-keyhole" size="17"/> End-to-end encrypted</span>
+            <span><nb:icon name="users-round" size="17"/> No sign-up</span>
+            <span><nb:icon name="shield-check" size="17"/> Free for students</span>
+          </div>
+
+          <!--
+            One Faces form. The topic textarea has no name, so the browser never sends it:
+            page.js keeps it in sessionStorage and the notebook encrypts it on first open.
+            Everything else (kit, expiry) is ordinary Faces input handled by LandingBean.
+          -->
+          <h:form id="create" styleClass="create-form" enctype="multipart/form-data" prependId="false"
+                  p:data-kit-prompt="#{landing.kit.questionPrompt}">
+            <label for="question">What are you brainstorming?</label>
+            <textarea id="question" placeholder="What should our final-year project be about?" maxlength="240" rows="3" autofocus="autofocus"
+                      data-topic="true"></textarea>
+            <p class="no-js form-error">Turn on JavaScript: your topic is encrypted in the browser before anything is saved.</p>
+
+            <section class="recipe-picker" aria-labelledby="recipe-title">
+              <div class="recipe-picker__top">
+                <div><strong id="recipe-title">Project kit</strong><span>Optional. Kits add tips for each step and name the plan fields. <a href="#{request.contextPath}/kits">Browse kits</a></span></div>
+                <h:selectOneMenu id="kit" value="#{landing.kitId}" p:aria-label="Choose a project kit" p:data-autosubmit="chooseKit">
+                  <f:selectItems value="#{landing.kitOptions}"/>
+                </h:selectOneMenu>
+                <h:commandButton id="chooseKit" value="Use kit" action="#{landing.chooseKit}" styleClass="button button--ghost no-js"/>
+              </div>
+              <div class="recipe-picker__actions">
+                <label class="link-button" for="kitFile"><nb:icon name="upload" size="15"/> Import JSON</label>
+                <h:inputFile id="kitFile" value="#{landing.kitFile}" p:accept="application/json,.json" styleClass="sr-only" p:data-autosubmit="importKit"/>
+                <h:commandButton id="importKit" value="Import" action="#{landing.importKit}" styleClass="button button--ghost no-js"/>
+                <h:commandButton id="exportKit" rendered="#{landing.kit ne null}" value="⬇ Export JSON" action="#{landing.exportKit}" styleClass="link-button"/>
+              </div>
+
+              <h:panelGroup rendered="#{landing.kit ne null}">
+                <details class="recipe-editor">
+                  <summary>Edit #{landing.kit.name}</summary>
+                  <div class="recipe-editor__grid">
+                    <label>Name<h:inputText value="#{landing.kit.name}" maxlength="80"/></label>
+                    <label class="recipe-editor__wide">Description<h:inputText value="#{landing.kit.description}" maxlength="240"/></label>
+                    <label class="recipe-editor__wide">Topic prompt<h:inputTextarea rows="2" value="#{landing.kit.questionPrompt}" p:maxlength="240"/></label>
+                    <ui:repeat value="#{landing.steps}" var="step">
+                      <label class="recipe-editor__wide">#{step.label}<h:inputText value="#{landing.kit.phaseGuidance[step.id]}" maxlength="280"/></label>
+                    </ui:repeat>
+                  </div>
+                  <fieldset>
+                    <legend>Plan fields</legend>
+                    <ui:repeat value="#{landing.kit.outcomeFields}" var="field">
+                      <div class="recipe-outcome">
+                        <h:inputText value="#{field.label}" maxlength="60" p:aria-label="#{field.id} label"/>
+                        <h:inputText value="#{field.placeholder}" maxlength="160" p:aria-label="#{field.id} placeholder"/>
+                        <label><h:selectBooleanCheckbox value="#{field.required}"/> Required</label>
+                      </div>
+                    </ui:repeat>
+                  </fieldset>
+                </details>
+              </h:panelGroup>
+              <ui:include src="/WEB-INF/templates/messages.xhtml"/>
+              <p class="form-error" data-kit-error="true" role="alert" hidden="hidden"></p>
+            </section>
+
+            <div class="create-form__footer">
+              <label class="expiry-select">
+                <nb:icon name="clock-3" size="17"/>
+                <span class="sr-only">Room expiry</span>
+                <h:selectOneMenu value="#{landing.expiryHours}">
+                  <f:selectItems value="#{landing.expiries}" var="expiry" itemValue="#{expiry.hours}" itemLabel="#{expiry.label}"/>
+                </h:selectOneMenu>
+              </label>
+              <h:commandButton id="start" value="Start a notebook →" action="#{landing.create}" styleClass="button button--primary js-only"
+                               p:data-create="true"/>
+            </div>
+            <p class="form-error" data-topic-error="true" role="alert" hidden="hidden"></p>
+          </h:form>
+        </div>
+
+        <ui:include src="/WEB-INF/templates/demo.xhtml"/>
+      </section>
+
+      <section id="how-it-works" class="how">
+        <div class="how__intro">
+          <h2>Four steps from<br/>"no idea" to "let's go".</h2>
+          <p>A whiteboard where the loudest person doesn't win. Everyone thinks first, then the group builds on it.</p>
+        </div>
+        <ol class="phase-list">
+          <ui:repeat value="#{steps.all}" var="step">
+            <li>
+              <span class="phase-list__number">#{step.number}</span>
+              <div><strong>#{step.title}</strong><span>#{step.copy}</span></div>
+            </li>
+          </ui:repeat>
+        </ol>
+      </section>
+
+      <ui:include src="/WEB-INF/templates/footer.xhtml"/>
+    </main>
+  </ui:define>
+</ui:composition>

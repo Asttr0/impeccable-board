@@ -1,4 +1,4 @@
-# 1. Build the React + Excalidraw frontend
+# 1. Build the canvas island (React + Excalidraw) and fonts; the pages themselves are Jakarta Faces in the WAR
 FROM node:22-alpine AS web
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -6,12 +6,13 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# 2. Build the Jakarta EE WAR (frontend bundled inside it)
+# 2. Build the Jakarta EE WAR (Faces pages + the island bundled inside it)
 FROM maven:3.9-eclipse-temurin-21 AS war
 WORKDIR /app/backend
 COPY backend/pom.xml ./
 RUN mvn -B -q dependency:go-offline
 COPY backend/ ./
+COPY shared/ /app/shared/
 COPY --from=web /app/dist /app/dist
 RUN mvn -B -q package
 

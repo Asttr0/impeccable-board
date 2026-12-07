@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui:composition template="/WEB-INF/templates/page.xhtml"
+                xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:h="jakarta.faces.html"
+                xmlns:nb="jakarta.faces.composite/nb">
+  <ui:define name="title">Your notebook is ready — Impeccable Board</ui:define>
+  <ui:define name="body">
+    <main class="paper-page ready-page">
+      <ui:fragment rendered="#{ready.available}">
+        <!--
+          The server made the room and its three capabilities (it only keeps their hashes).
+          ready.js makes the secret key in this browser and adds it after the # of each link,
+          so the full links never exist on the server.
+        -->
+        <section class="share-sheet" data-ready="true"
+                 data-room-id="#{ready.roomId}"
+                 data-cap-facilitator="#{ready.capabilities.facilitator}"
+                 data-cap-editor="#{ready.capabilities.editor}"
+                 data-cap-viewer="#{ready.capabilities.viewer}"
+                 data-kit="#{ready.kitJson}">
+          <div class="share-sheet__header">
+            <div><h2 id="share-title">Your notebook is ready! 🎉</h2><p>Drop the teammate link in your group chat. The secret key is inside the link, so only share it with your group.</p></div>
+          </div>
+          <p class="ready-note"><nb:icon name="lock-keyhole" size="16"/><span>Kept until #{ready.expiresOn}.<h:outputText rendered="#{not empty ready.kitName}" value=" Kit: #{ready.kitName}."/> These links are shown once: copy them now.</span></p>
+          <div class="share-links">
+            <div class="share-link">
+              <nb:icon name="shield-check" size="20"/><div><strong>Host link</strong><span>Runs the steps and the timer. Keep this one.</span></div>
+              <button type="button" data-copy="facilitator"><nb:icon name="copy" size="18"/><span>Copy</span></button>
+            </div>
+            <div class="share-link">
+              <nb:icon name="users-round" size="20"/><div><strong>Teammate link</strong><span>Adds notes, draws, reacts and plans</span></div>
+              <button type="button" data-copy="editor"><nb:icon name="copy" size="18"/><span>Copy</span></button>
+            </div>
+            <div class="share-link">
+              <nb:icon name="eye" size="20"/><div><strong>Viewer link</strong><span>Can look but not touch, e.g. for your tutor</span></div>
+              <button type="button" data-copy="viewer"><nb:icon name="copy" size="18"/><span>Copy</span></button>
+            </div>
+          </div>
+          <a class="button button--primary button--wide" href="#" data-open="true">Open my notebook <nb:icon name="arrow-right" size="19"/></a>
+          <p class="no-js form-error">Turn on JavaScript to create the notebook's secret key.</p>
+        </section>
+      </ui:fragment>
+      <ui:fragment rendered="#{not ready.available}">
+        <section class="missing-room">
+          <nb:icon name="lock-keyhole" size="42"/>
+          <h1>These links were shown once</h1>
+          <p>For safety, share links are only displayed right after you create a notebook, and the secret key was never sent to the server. If you lost them, start a new notebook.</p>
+          <a class="button button--primary" href="#{request.contextPath}/">Start a notebook</a>
+        </section>
+      </ui:fragment>
+    </main>
+  </ui:define>
+  <ui:define name="scripts">
+    <h:outputScript library="js" name="ready.js" target="body"/>
+  </ui:define>
+</ui:composition>

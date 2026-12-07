@@ -28,6 +28,15 @@ public class RoomHub {
         });
     }
 
+    /** Open connections in one room (people, or tabs, currently in the notebook). */
+    public int connectedTo(String roomId) {
+        return rooms.getOrDefault(roomId, Set.of()).size();
+    }
+
+    public int connectedTotal() {
+        return rooms.values().stream().mapToInt(Set::size).sum();
+    }
+
     /** Session property: highest seq already delivered to this socket in its welcome replay. */
     public static final String REPLAYED_UP_TO = "replayedUpTo";
 

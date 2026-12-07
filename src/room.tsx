@@ -1,0 +1,17 @@
+// The canvas island: the only part of the UI that is not rendered by Jakarta Faces.
+// room.xhtml checks the notebook exists, then loads this script into #root. It must
+// run in the browser because it decrypts the notebook with the key from the #fragment.
+// First, so Excalidraw loads its fonts from this server.
+import "./asset-path";
+import React from "react";
+import ReactDOM from "react-dom/client";
+import "@excalidraw/excalidraw/index.css";
+import "./room.css";
+import { Room } from "./components/Room";
+
+const root = document.getElementById("root")!;
+ReactDOM.createRoot(root).render(
+  <React.StrictMode>
+    <Room roomId={root.dataset.roomId!} />
+  </React.StrictMode>
+);

@@ -4,7 +4,7 @@ import {
   Pencil, Square, StickyNote, Type, Wand2, Zap
 } from "lucide-react";
 import { highlighterColors } from "../../lib/notes";
-import { templates, type TemplateId } from "../../lib/templates";
+import type { CanvasTemplate, TemplateId } from "../../lib/templates";
 import { useView, type ViewStore } from "./viewStore";
 
 export const drawingTools = [
@@ -23,13 +23,14 @@ export const drawingTools = [
   { id: "laser", label: "Laser pointer", key: "K", icon: Zap }
 ] as const;
 
-export function ToolDock({ store, disabled, noteColor, setNoteColor, onTool, onNote, onTemplate, onSpark, onLibrary }: {
+export function ToolDock({ store, disabled, noteColor, setNoteColor, onTool, onNote, templates, onTemplate, onSpark, onLibrary }: {
   store: ViewStore;
   disabled: boolean;
   noteColor: string;
   setNoteColor: (fill: string) => void;
   onTool: (tool: string) => void;
   onNote: () => void;
+  templates: CanvasTemplate[];
   onTemplate: (id: TemplateId) => void;
   onSpark: () => void;
   onLibrary: () => void;

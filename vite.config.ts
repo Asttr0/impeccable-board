@@ -1,14 +1,21 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+// Pages are Jakarta Faces views served by WildFly (backend/src/main/webapp).
+// Vite only builds the canvas island and the shared fonts, with stable names
+// that the Faces templates link to: assets/room.js, assets/room.css, assets/fonts.css.
 export default defineConfig({
   plugins: [react()],
-  server: {
-    port: 5173,
-    proxy: {
-      "/api": "http://localhost:8080",
-      "/socket": { target: "ws://localhost:8080", ws: true }
+  build: {
+    sourcemap: true,
+    manifest: true,
+    rollupOptions: {
+      input: { room: "src/room.tsx", fonts: "src/fonts.ts" },
+      output: {
+        entryFileNames: "assets/[name].js",
+        chunkFileNames: "assets/[name]-[hash].js",
+        assetFileNames: (asset) => (asset.names?.[0] ?? asset.name ?? "").endsWith(".css") ? "assets/[name].css" : "assets/[name]-[hash][extname]"
+      }
     }
-  },
-  build: { sourcemap: true }
+  }
 });

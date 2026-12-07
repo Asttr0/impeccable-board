@@ -1,6 +1,9 @@
 import type { DecisionRecipe, OutcomeFieldId, RecipeOutcomeField, RecipePhase } from "../../shared/protocol";
 
 // A "recipe" is a project kit: guidance for each step plus the labels of the plan fields.
+// The built-in kits, the kit picker and kit import/export live on the Java server
+// (backend/.../kit, Jakarta Faces landing page). This file only re-checks a kit that
+// arrives inside the encrypted notebook, which the server cannot see.
 const phaseIds: RecipePhase[] = ["private-input", "reveal", "cluster", "commit"];
 const outcomeIds: OutcomeFieldId[] = ["decision", "rationale", "dissent", "actions"];
 
@@ -9,80 +12,6 @@ const defaultFields: RecipeOutcomeField[] = [
   { id: "rationale", label: "Why it's worth doing", placeholder: "Because…", required: false },
   { id: "dissent", label: "Open questions", placeholder: "We still need to figure out…", required: false },
   { id: "actions", label: "Tasks", placeholder: "Next step", required: false }
-];
-
-function recipe(
-  id: string,
-  name: string,
-  description: string,
-  questionPrompt: string,
-  guidance: Record<RecipePhase, string>,
-  fields: Partial<Record<OutcomeFieldId, Partial<RecipeOutcomeField>>> = {}
-): DecisionRecipe {
-  return {
-    schemaVersion: 1,
-    id,
-    name,
-    description,
-    questionPrompt,
-    phaseGuidance: guidance,
-    outcomeFields: defaultFields.map((field) => ({ ...field, ...fields[field.id], id: field.id }))
-  };
-}
-
-export const builtInRecipes: DecisionRecipe[] = [
-  recipe(
-    "group-project-kickoff",
-    "Group project kickoff",
-    "Pick a topic everyone is excited about and split the work fairly.",
-    "What should our group project be about?",
-    {
-      "private-input": "Write every topic you'd enjoy, one per note. Weird ideas welcome.",
-      reveal: "Share the ideas you'd actually want to spend a month on.",
-      cluster: "Group similar topics, then stamp the ones that excite you.",
-      commit: "Write down the topic, who does what, and when it's due."
-    },
-    { decision: { label: "Our topic" } }
-  ),
-  recipe(
-    "hackathon-sprint",
-    "Hackathon idea sprint",
-    "Go from a blank page to a buildable idea in under an hour.",
-    "What could we build this weekend?",
-    {
-      "private-input": "Think of problems you or your friends have. One per note, fast.",
-      reveal: "Share the problems worth solving, plus any wild solutions.",
-      cluster: "Group by problem and stamp the ideas you could demo by Sunday.",
-      commit: "Name the idea, the smallest demo, and who builds which part."
-    },
-    { decision: { label: "What we're building" }, rationale: { label: "Who it helps" }, dissent: { label: "Risky bits" } }
-  ),
-  recipe(
-    "research-paper",
-    "Research paper plan",
-    "Narrow a broad subject into one question you can answer.",
-    "What question will our paper answer?",
-    {
-      "private-input": "Note questions, sources you know, and angles that interest you.",
-      reveal: "Share questions you could find real sources for.",
-      cluster: "Group by theme and spot the question with the best evidence.",
-      commit: "Write the research question, the thesis, and who reads what."
-    },
-    { decision: { label: "Research question" }, rationale: { label: "Working thesis" }, dissent: { label: "Sources to find" } }
-  ),
-  recipe(
-    "class-presentation",
-    "Class presentation",
-    "Plan the story, the slides, and who presents each part.",
-    "What story should our presentation tell?",
-    {
-      "private-input": "Write points, examples, and visuals that could go in the talk.",
-      reveal: "Share the points the audience must remember.",
-      cluster: "Group points into sections and order them into a story.",
-      commit: "Lock the outline and assign each section to a presenter."
-    },
-    { decision: { label: "Main message" }, rationale: { label: "Outline" }, dissent: { label: "Things to rehearse" } }
-  )
 ];
 
 function cleanText(value: unknown, field: string, maxLength: number): string {
@@ -126,10 +55,6 @@ export function parseRecipe(value: unknown): DecisionRecipe {
     phaseGuidance,
     outcomeFields
   };
-}
-
-export function cloneRecipe(value: DecisionRecipe): DecisionRecipe {
-  return parseRecipe(JSON.parse(JSON.stringify(value)));
 }
 
 export function recipeField(recipe: DecisionRecipe | undefined, id: OutcomeFieldId): RecipeOutcomeField {

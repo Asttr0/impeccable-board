@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui:composition template="/WEB-INF/templates/page.xhtml"
+                xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:nb="jakarta.faces.composite/nb">
+  <ui:define name="metadata">
+    <f:metadata>
+      <f:viewParam name="id" value="#{notebook.id}"/>
+      <f:viewAction action="#{notebook.load}"/>
+    </f:metadata>
+  </ui:define>
+  <ui:define name="title">Notebook — Impeccable Board</ui:define>
+  <ui:define name="head">
+    <ui:fragment rendered="#{notebook.found}">
+      <link rel="stylesheet" href="#{request.contextPath}/assets/room.css"/>
+    </ui:fragment>
+  </ui:define>
+  <ui:define name="body">
+    <ui:fragment rendered="#{notebook.found}">
+      <!--
+        The server checked that this notebook exists. From here the canvas island takes over:
+        it reads the key from the #fragment, decrypts the notebook and draws it with Excalidraw.
+        Nothing inside the notebook can be rendered here, because the server only has ciphertext.
+      -->
+      <div id="root" data-room-id="#{notebook.id}" data-expires-at="#{notebook.expiresAt}">
+        <div class="route-loading"><span></span><strong>Opening encrypted notebook…</strong><small>#{notebook.connectedLabel} · kept until #{notebook.expiresOn}</small></div>
+      </div>
+      <noscript>
+        <section class="missing-room">
+          <h1>This notebook needs JavaScript</h1>
+          <p>Notes are decrypted in your browser, so the server can't show them to you. Turn on JavaScript and reload.</p>
+        </section>
+      </noscript>
+    </ui:fragment>
+    <ui:fragment rendered="#{not notebook.found}">
+      <main class="missing-room">
+        <nb:icon name="notebook-pen" size="42"/>
+        <h1>This notebook is gone</h1>
+        <p>It may have expired, been deleted by its host, or the link is wrong. Expired notebooks are erased with everything in them.</p>
+        <a class="button button--primary" href="#{request.contextPath}/">Start a new notebook</a>
+      </main>
+    </ui:fragment>
+  </ui:define>
+  <ui:define name="scripts">
+    <ui:fragment rendered="#{notebook.found}">
+      <script type="module" src="#{request.contextPath}/assets/room.js"></script>
+    </ui:fragment>
+  </ui:define>
+</ui:composition>
