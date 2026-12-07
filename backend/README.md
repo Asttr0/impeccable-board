@@ -16,6 +16,7 @@ ever handles ciphertext.
 | `realtime` | `RoomSocket` (`/socket?room=&cap=&after=`), `RoomHub` (sessions per room), `Protocol` (wire messages) | Jakarta WebSocket, JSON-P |
 | `kit` | `ProjectKit`, `KitCatalog` (built-in kits, `#{kits}`), `KitRules` (validation shared in spirit with `parseRecipe` and pinned by `shared/fixtures/project-kits.json`) | CDI, JSON-B, JSON-P |
 | `spark` | `SparkCatalog`: idea-spark deck for the solo step | CDI |
+| `template` | `TemplateCatalog`: canvas templates as Excalidraw element skeletons laid out from (0, 0), with a `{{topic}}` placeholder the browser fills in | CDI, JSON-P |
 | `web` | Faces backing beans: `LandingBean` (`#{landing}`, view scoped: kit picker, editor, import/export, create), `ReadyBean` (`#{ready}`, one-time share links via the Flash), `NotebookPageBean` (`#{notebook}`), `ServerViewBean` (`#{serverView}`), `StepsBean`, `Icons`; `SecurityHeadersFilter` (CSP etc.), `RouteFilter` (clean URLs to Faces views) | Faces, CDI, Servlet |
 
 ## Pages (Jakarta Faces, `src/main/webapp`)
@@ -38,6 +39,7 @@ Shared layout is `WEB-INF/templates/page.xhtml`; `resources/nb/` holds the `nb:i
 | `GET /api/health` | anyone | status |
 | `GET /api/kits`, `GET /api/kits/{id}` | anyone | built-in project kits (JSON) |
 | `GET /api/sparks` | anyone | idea-spark deck `{kinds, sparks}` |
+| `GET /api/templates`, `GET /api/templates/{id}` | anyone | canvas template list, and one template's element skeletons |
 | `POST /api/rooms` `{expiresInHours}` | anyone | `201 {roomId, capabilities:{facilitator, editor, viewer}, expiresAt}` |
 | `DELETE /api/rooms/{id}` | facilitator | deletes the room, its events and attachments, and disconnects its sockets |
 | `GET /api/rooms/{id}/attachments/quota` | any member | usage and limits |

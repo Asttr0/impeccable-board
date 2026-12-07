@@ -7,10 +7,23 @@
   // Kit menu and kit file: submit the Faces form as soon as they change.
   document.querySelectorAll("[data-autosubmit]").forEach(function (field) {
     field.addEventListener("change", function () {
+      // Kits are tiny; don't upload a big file only to be told so.
+      if (field.files && field.files[0] && field.files[0].size > 64 * 1024) {
+        field.value = "";
+        alertKit("Kit files must be smaller than 64 KB.");
+        return;
+      }
       var button = document.getElementById(field.getAttribute("data-autosubmit"));
       if (button && field.form) field.form.requestSubmit(button);
     });
   });
+
+  function alertKit(message) {
+    var box = document.querySelector("[data-kit-error]");
+    if (!box) return;
+    box.textContent = message;
+    box.hidden = false;
+  }
 
   // The topic never goes to the server. It is kept in this tab while the form posts
   // (kit changes reload the page) and handed to the notebook, which encrypts it.

@@ -5,7 +5,6 @@ export function SparkCard({ spark, kinds, onShuffle, onClose, onPin }: { spark: 
   const kind = kinds[spark.kind];
   return (
     <section className="spark-card" aria-live="polite" aria-label="Idea spark">
-      <span className="spark-card__tape" aria-hidden="true" />
       <header><span>{kind.emoji} {kind.label}</span><button onClick={onClose} aria-label="Close spark"><X size={16} /></button></header>
       <p>{spark.text}</p>
       <footer>

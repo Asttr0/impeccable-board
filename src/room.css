@@ -147,7 +147,6 @@
 
 /* Spark card */
 .spark-card { position: absolute; right: 22px; top: 22px; z-index: 9; width: 290px; padding: 16px 16px 12px; background: white; border: 2px solid var(--ink); border-radius: 4px; box-shadow: 5px 5px 0 var(--hl-purple), 5px 5px 0 2px var(--ink); transform: rotate(1.5deg); animation: drop-in 500ms var(--ease) both; }
-.spark-card__tape { position: absolute; top: -12px; left: 50%; width: 90px; height: 22px; background: var(--hl-purple); background-image: var(--tape); transform: translateX(-50%) rotate(-4deg); }
 .spark-card header { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 800; color: #7b4ce0; text-transform: uppercase; letter-spacing: .04em; }
 .spark-card header button { border: 0; background: none; color: var(--muted); }
 .spark-card p { margin: 10px 0 14px; font-family: var(--hand); font-size: 28px; font-weight: 600; line-height: 1.05; }
@@ -169,7 +168,6 @@
 /* ---------- Notebook drawer ---------- */
 .notebook-drawer { min-width: 0; height: 100%; display: flex; flex-direction: column; overflow-y: auto; background: var(--paper); background-image: linear-gradient(90deg, transparent 0 30px, var(--margin) 30px 31.5px, transparent 31.5px); border-left: 2px solid var(--ink); }
 .drawer-heading { padding: 30px 22px 16px 44px; position: relative; }
-.drawer-heading .washi { top: 8px; right: 26px; width: 92px; height: 22px; transform: rotate(4deg); background-color: var(--phase-tape, var(--hl-yellow)); }
 .drawer-heading small { display: block; color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
 .drawer-heading h2 { margin: 2px 0 6px; font-family: var(--hand); font-size: 40px; font-weight: 700; line-height: 1; }
 .drawer-heading h2 { background: linear-gradient(transparent 62%, var(--phase-tape, var(--hl-yellow)) 62% 92%, transparent 92%); display: inline; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
@@ -182,7 +180,7 @@
 .drawer-body textarea, .drawer-body input { width: 100%; border: 1.5px solid var(--line); border-radius: 9px; color: var(--ink); background: white; outline: none; }
 .drawer-body textarea:focus, .drawer-body input:focus { border-color: var(--ink); box-shadow: 2px 2px 0 var(--hl-blue); }
 .drawer-body h3.hand { margin: 20px 0 6px; font-size: 26px; }
-.privacy-seal { padding: 14px; display: grid; grid-template-columns: 26px 1fr; gap: 10px; background: var(--hl-green); border-radius: 4px 4px 14px 4px; transform: rotate(-.6deg); }
+.privacy-seal { padding: 14px; display: grid; grid-template-columns: 26px 1fr; gap: 10px; background: var(--hl-green); border-radius: 4px 4px 14px 4px; }
 .privacy-seal div { display: flex; flex-direction: column; gap: 3px; }
 .privacy-seal strong { font-size: 13px; }
 .privacy-seal span { color: var(--ink-soft); font-size: 12px; line-height: 1.45; }
@@ -196,11 +194,11 @@
 .idea-composer .button { min-height: 40px; font-size: 13px; box-shadow: 2px 2px 0 var(--ink); }
 .private-ideas { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .private-idea { min-height: 86px; padding: 10px 10px 8px; position: relative; display: flex; flex-direction: column; justify-content: space-between; border-radius: 3px 3px 12px 3px; box-shadow: 0 4px 10px rgba(78,62,33,.12); animation: drop-in 350ms var(--ease) both; }
-.private-idea--0 { background: var(--hl-yellow); transform: rotate(-1deg); }
-.private-idea--1 { background: var(--hl-pink); transform: rotate(1.2deg); }
+.private-idea--0 { background: var(--hl-yellow); }
+.private-idea--1 { background: var(--hl-pink); }
 .private-idea--2 { background: var(--hl-green); transform: rotate(-.6deg); }
-.private-idea--3 { background: var(--hl-blue); transform: rotate(.8deg); }
-.private-idea--4 { background: var(--hl-purple); transform: rotate(-1.4deg); }
+.private-idea--3 { background: var(--hl-blue); }
+.private-idea--4 { background: var(--hl-purple); }
 .private-idea p { margin: 0; font-family: var(--hand); font-size: 21px; font-weight: 600; line-height: 1.05; overflow-wrap: anywhere; }
 .private-idea button { align-self: flex-end; width: 26px; height: 26px; border: 0; border-radius: 50%; display: grid; place-items: center; color: var(--ink-soft); background: rgba(255,255,255,.55); }
 .tally { margin: 14px 0 0; font-family: var(--hand); font-size: 22px; color: var(--ink-soft); }
