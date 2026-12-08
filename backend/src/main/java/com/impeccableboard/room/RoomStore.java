@@ -89,10 +89,16 @@ public class RoomStore {
 
     @Transactional(Transactional.TxType.SUPPORTS)
     public List<StoredEvent> eventsAfter(String roomId, long after) {
+        return eventsAfter(roomId, after, MAX_REPLAY);
+    }
+
+    /** Up to {@code limit} stored events after {@code after}, oldest first. */
+    @Transactional(Transactional.TxType.SUPPORTS)
+    public List<StoredEvent> eventsAfter(String roomId, long after, int limit) {
         return em.createNamedQuery(StoredEvent.AFTER, StoredEvent.class)
                 .setParameter("roomId", roomId)
                 .setParameter("after", after)
-                .setMaxResults(MAX_REPLAY)
+                .setMaxResults(Math.min(Math.max(limit, 1), MAX_REPLAY))
                 .getResultList();
     }
 

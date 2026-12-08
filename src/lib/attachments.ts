@@ -35,18 +35,7 @@ export async function uploadAttachment(
 ): Promise<{ reference: AttachmentReference; quota: AttachmentQuota }> {
   const id = crypto.randomUUID();
   const mimeType = file.type.trim().toLowerCase() || "application/octet-stream";
-  const ciphertext = await encryptAttachment(roomId, roomKey, id, mimeType, await file.arrayBuffer());
-  const response = await fetch(endpoint(roomId, id), {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${capability}`,
-      "Content-Type": "application/octet-stream",
-      "X-Attachment-Mime": mimeType
-    },
-    body: ciphertext.buffer
-  });
-  if (!response.ok) throw await responseError(response);
-  const result = await response.json() as { ciphertextSize: number; quota: AttachmentQuota };
+  const result = await uploadEncryptedBytes(roomId, roomKey, capability, id, mimeType, await file.arrayBuffer());
   return {
     reference: {
       id,
@@ -62,15 +51,49 @@ export async function uploadAttachment(
   };
 }
 
+/** Encrypts bytes with the room key and stores them under `id`. Used for shared files and canvas images. */
+export async function uploadEncryptedBytes(
+  roomId: string,
+  roomKey: string,
+  capability: string,
+  id: string,
+  mimeType: string,
+  cleartext: ArrayBuffer
+): Promise<{ ciphertextSize: number; quota: AttachmentQuota }> {
+  const ciphertext = await encryptAttachment(roomId, roomKey, id, mimeType, cleartext);
+  const response = await fetch(endpoint(roomId, id), {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${capability}`,
+      "Content-Type": "application/octet-stream",
+      "X-Attachment-Mime": mimeType
+    },
+    body: ciphertext.buffer
+  });
+  if (!response.ok) throw await responseError(response);
+  return response.json() as Promise<{ ciphertextSize: number; quota: AttachmentQuota }>;
+}
+
+/** Downloads and decrypts the bytes stored under `id`. */
+export async function downloadDecryptedBytes(
+  roomId: string,
+  roomKey: string,
+  capability: string,
+  id: string,
+  mimeType: string
+): Promise<ArrayBuffer> {
+  const response = await fetch(endpoint(roomId, id), { headers: { Authorization: `Bearer ${capability}` } });
+  if (!response.ok) throw await responseError(response);
+  return decryptAttachment(roomId, roomKey, id, mimeType, await response.arrayBuffer());
+}
+
 export async function downloadAttachment(
   roomId: string,
   roomKey: string,
   capability: string,
   reference: AttachmentReference
 ): Promise<Blob> {
-  const response = await fetch(endpoint(roomId, reference.id), { headers: { Authorization: `Bearer ${capability}` } });
-  if (!response.ok) throw await responseError(response);
-  const cleartext = await decryptAttachment(roomId, roomKey, reference.id, reference.mimeType, await response.arrayBuffer());
+  const cleartext = await downloadDecryptedBytes(roomId, roomKey, capability, reference.id, reference.mimeType);
   return new Blob([cleartext], { type: reference.mimeType });
 }
 

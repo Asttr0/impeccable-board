@@ -115,6 +115,31 @@ export interface PresenceState {
   ready: boolean;
 }
 
+/**
+ * Ephemeral messages on the presence channel (relayed, never stored).
+ * A bare PresenceState (no `type`) is the original "I'm here" announcement.
+ */
+export type PresenceMessage =
+  /** Live pointer position in scene coordinates; `x`/`y` null when the pointer left the canvas. */
+  | { type: "cursor"; clientId: string; x: number | null; y: number | null; down: boolean }
+  /** Someone left the page on purpose. */
+  | { type: "leave"; clientId: string }
+  /** Ask everyone to re-announce, so people whose socket closed can be pruned. */
+  | { type: "roll-call"; clientId: string };
+
+/**
+ * Sent on the scene channel after an image pasted onto the canvas has been encrypted and
+ * uploaded as an attachment, so every member can download it and draw the image.
+ */
+export interface SceneFileMessage {
+  type: "scene-file";
+  /** Excalidraw's file id, referenced by image elements. */
+  fileId: string;
+  attachmentId: string;
+  mimeType: string;
+  created: number;
+}
+
 export interface ExportBundle {
   schemaVersion: 1;
   exportedAt: number;

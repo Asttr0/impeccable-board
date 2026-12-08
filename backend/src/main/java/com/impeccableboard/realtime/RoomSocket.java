@@ -26,10 +26,15 @@ import java.util.Optional;
 public class RoomSocket {
     static final int MAX_MESSAGE_BYTES = 2 * 1024 * 1024;
     static final int MAX_EVENTS_PER_SECOND = 30;
+    /** Live cursors and presence pings are small, relayed only and never stored, so they get their own budget. */
+    static final int MAX_EPHEMERAL_PER_SECOND = 40;
+    /** The welcome replay is sent in pages so a long-running notebook still arrives complete. */
+    static final int REPLAY_PAGE = 2000;
 
     private static final String ROOM = "roomId";
     private static final String ROLE = "role";
     private static final String TIMES = "eventTimes";
+    private static final String EPHEMERAL_TIMES = "ephemeralTimes";
 
     @Inject
     RoomStore rooms;
@@ -50,6 +55,7 @@ public class RoomSocket {
         session.getUserProperties().put(ROOM, roomId);
         session.getUserProperties().put(ROLE, role.get());
         session.getUserProperties().put(TIMES, new ArrayDeque<Long>());
+        session.getUserProperties().put(EPHEMERAL_TIMES, new ArrayDeque<Long>());
 
         long after = Math.max(0, parseLong(first(params, "after")));
         // Join first, then replay, while holding the session's send lock: an event
@@ -57,12 +63,17 @@ public class RoomSocket {
         // (never lost), and broadcasts of events already replayed are skipped by seq.
         synchronized (session) {
             hub.join(roomId, session);
-            var events = rooms.eventsAfter(roomId, after).stream()
-                    .map(e -> new Protocol.LoggedEvent(e.getSeq(), e.getEnvelope()))
-                    .toList();
+            var events = page(roomId, after);
             long replayedUpTo = events.isEmpty() ? after : events.getLast().seq();
-            session.getUserProperties().put(RoomHub.REPLAYED_UP_TO, replayedUpTo);
             RoomHub.send(session, Protocol.welcome(role.get().wireName(), events));
+            // Earlier versions stopped after the first page, so big notebooks opened incomplete.
+            while (events.size() == REPLAY_PAGE) {
+                events = page(roomId, replayedUpTo);
+                if (events.isEmpty()) break;
+                replayedUpTo = events.getLast().seq();
+                RoomHub.send(session, Protocol.replay(events));
+            }
+            session.getUserProperties().put(RoomHub.REPLAYED_UP_TO, replayedUpTo);
         }
     }
 
@@ -71,13 +82,14 @@ public class RoomSocket {
         String roomId = (String) session.getUserProperties().get(ROOM);
         RoomRole role = (RoomRole) session.getUserProperties().get(ROLE);
         if (roomId == null || role == null) return;
-        if (rateLimited(session)) {
-            RoomHub.send(session, Protocol.error("Slow down and try again."));
-            return;
-        }
         try {
             Protocol.IncomingEvent event = Protocol.parse(raw, roomId);
             if (event == null) return;
+            if (rateLimited(session, "presence".equals(event.channel()))) {
+                // Dropping a cursor position is harmless; the next one replaces it.
+                if (!"presence".equals(event.channel())) RoomHub.send(session, Protocol.error("Slow down and try again."));
+                return;
+            }
             if (!role.maySend(event.channel())) {
                 RoomHub.send(session, Protocol.error("This link cannot perform that action."));
                 return;
@@ -121,17 +133,28 @@ public class RoomSocket {
         }
     }
 
+    private List<Protocol.LoggedEvent> page(String roomId, long after) {
+        return rooms.eventsAfter(roomId, after, REPLAY_PAGE).stream()
+                .map(e -> new Protocol.LoggedEvent(e.getSeq(), e.getEnvelope()))
+                .toList();
+    }
+
     @SuppressWarnings("unchecked")
-    private static boolean rateLimited(Session session) {
-        Deque<Long> times = (Deque<Long>) session.getUserProperties().get(TIMES);
-        return limited(times, System.currentTimeMillis());
+    private static boolean rateLimited(Session session, boolean ephemeral) {
+        Deque<Long> times = (Deque<Long>) session.getUserProperties().get(ephemeral ? EPHEMERAL_TIMES : TIMES);
+        return limited(times, System.currentTimeMillis(), ephemeral ? MAX_EPHEMERAL_PER_SECOND : MAX_EVENTS_PER_SECOND);
     }
 
     /** Max {@value #MAX_EVENTS_PER_SECOND} messages in any one-second window. */
     static boolean limited(Deque<Long> times, long now) {
+        return limited(times, now, MAX_EVENTS_PER_SECOND);
+    }
+
+    /** Max {@code max} messages in any one-second window. */
+    static boolean limited(Deque<Long> times, long now, int max) {
         synchronized (times) {
             while (!times.isEmpty() && now - times.peekFirst() >= 1000) times.pollFirst();
-            if (times.size() >= MAX_EVENTS_PER_SECOND) return true;
+            if (times.size() >= max) return true;
             times.addLast(now);
             return false;
         }

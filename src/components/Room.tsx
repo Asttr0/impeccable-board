@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Command as CommandIcon, Eye, ListTree, LockKeyhole, NotebookPen, PanelRightClose, PanelRightOpen, ShieldCheck, Signal, UsersRound, Wifi, WifiOff, X } from "lucide-react";
 import { Excalidraw, convertToExcalidrawElements } from "@excalidraw/excalidraw";
-import type { PresenceState, ReactionKind, RoomRole, SessionPhase, SessionState } from "../../shared/protocol";
+import type { PresenceMessage, PresenceState, ReactionKind, RoomRole, SceneFileMessage, SessionPhase, SessionState } from "../../shared/protocol";
+import { downloadDecryptedBytes, uploadEncryptedBytes } from "../lib/attachments";
+import { bytesToDataUrl, dataUrlToBytes, unseenFiles, type BoardFile } from "../lib/boardFiles";
 import { parseRoomSecrets } from "../lib/crypto";
+import { isPresenceMessage, isPresenceState, mustRepickColor, pickColor, pruneSilent } from "../lib/presence";
+import { LatestThrottle, PatchBatcher } from "../lib/sceneSync";
 import { highlighterColors, inkColor, noteSkeleton, pairNoteText } from "../lib/notes";
 import { applyReaction, isReactionMessage, type ReactionState } from "../lib/reactions";
 import { changedElements, reconcileElements } from "../lib/reconcile";
@@ -16,15 +20,24 @@ import { StructuredBoard } from "./StructuredBoard";
 import { CanvasOverlay } from "./room/CanvasOverlay";
 import { CommandPalette, type Command } from "./room/CommandPalette";
 import { Drawer, type PrivateIdea } from "./room/Panels";
+import { RemoteCursors, type CursorTarget } from "./room/RemoteCursors";
 import { SparkCard } from "./room/SparkCard";
 import { SprintTimer } from "./room/SprintTimer";
 import { drawingTools, ToolDock } from "./room/ToolDock";
 import { ViewStore } from "./room/viewStore";
 
-const avatarColors = ["#ff8fab", "#ffd166", "#06d6a0", "#4cc9f0", "#b388eb", "#f4a261", "#2ec4b6", "#e76f51"];
-
 interface ScenePatch { type: "scene-patch"; elements: any[] }
 type SessionMessage = { type: "session-state"; state: SessionState };
+
+/** Board changes go out at most this often (the server allows 30 stored events a second). */
+const SCENE_INTERVAL_MS = 80;
+/** Pointer positions go out at most this often; the receiving side glides between them. */
+const CURSOR_INTERVAL_MS = 66;
+/** Everyone re-announces this often, and is dropped from the room after missing a few. */
+const HEARTBEAT_MS = 15_000;
+const SILENT_AFTER_MS = 50_000;
+/** Errors fade out on their own instead of covering the board for the rest of the session. */
+const TOAST_MS = 6000;
 
 export function Room({ roomId }: { roomId: string }) {
   const secrets = useMemo(parseRoomSecrets, []);
@@ -60,24 +73,152 @@ export function Room({ roomId }: { roomId: string }) {
   const viewStore = useMemo(() => new ViewStore(), []);
   const canvasRef = useRef<HTMLElement>(null);
   const myPresenceRef = useRef<PresenceState | null>(null);
+  const presenceRef = useRef<Record<string, PresenceState>>({});
+  const lastSeen = useRef(new Map<string, number>());
+  const cursorTargets = useRef(new Map<string, CursorTarget | null>());
+  /** Image data by Excalidraw file id, kept here too so it survives until the canvas mounts. */
+  const filesRef = useRef<Record<string, BoardFile>>({});
+  /** File ids this client already has or is already fetching/sharing: never upload those again. */
+  const filesSeen = useRef(new Set<string>());
+  const pendingRemote = useRef(new Map<string, any>());
+  const applyScheduled = useRef(false);
+  const roleRef = useRef<RoomRole>("viewer");
+  roleRef.current = role;
 
   const send = useCallback(async (channel: "scene" | "session" | "control" | "presence", payload: unknown) => {
     await socketRef.current?.send(channel, payload);
   }, []);
 
+  /** Cursors and "I'm here" pings: relayed live, never stored, dropped while offline. */
+  const sendEphemeral = useCallback((payload: PresenceState | PresenceMessage) => {
+    void socketRef.current?.send("presence", payload, { ephemeral: true });
+  }, []);
+
+  const batcher = useMemo(() => new PatchBatcher<any>(
+    SCENE_INTERVAL_MS,
+    (elements) => void socketRef.current?.send("scene", { type: "scene-patch", elements }),
+    () => Boolean(socketRef.current?.isOpen)
+  ), []);
+  useEffect(() => () => batcher.dispose(), [batcher]);
+
+  const cursorSender = useMemo(() => new LatestThrottle<{ x: number | null; y: number | null; down: boolean }>(
+    CURSOR_INTERVAL_MS,
+    (cursor) => sendEphemeral({ type: "cursor", clientId: clientId.current, ...cursor })
+  ), [sendEphemeral]);
+  useEffect(() => () => cursorSender.dispose(), [cursorSender]);
+
+  const replacePresence = useCallback((next: Record<string, PresenceState>) => {
+    if (next === presenceRef.current) return;
+    presenceRef.current = next;
+    setPresence(next);
+  }, []);
+
+  /**
+   * Remote board changes are merged into whatever the canvas shows at that moment, once per
+   * frame. Merging into a copy could lose an edit made locally in between, and repainting
+   * for every message makes busy boards stutter.
+   */
+  const applyRemoteChanges = useCallback(() => {
+    applyScheduled.current = false;
+    if (!pendingRemote.current.size) return;
+    const patch = [...pendingRemote.current.values()];
+    pendingRemote.current.clear();
+    const api = apiRef.current;
+    const base = api ? api.getSceneElementsIncludingDeleted() : elementsRef.current;
+    const reconciled = reconcileElements(base, patch);
+    for (const element of reconciled) versionsRef.current.set(element.id, `${element.version ?? 0}:${element.versionNonce ?? 0}:${Boolean(element.isDeleted)}`);
+    elementsRef.current = reconciled;
+    setSceneElements(reconciled);
+    if (api) {
+      applyingRemote.current = true;
+      api.updateScene({ elements: reconciled });
+      queueMicrotask(() => { applyingRemote.current = false; });
+    }
+    if (remoteNoticeTimer.current) window.clearTimeout(remoteNoticeTimer.current);
+    remoteNoticeTimer.current = window.setTimeout(() => setRemoteNotice(`The board received updates at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`), 650);
+  }, []);
+
+  const scheduleRemoteApply = useCallback(() => {
+    if (!apiRef.current) return applyRemoteChanges();
+    if (applyScheduled.current) return;
+    applyScheduled.current = true;
+    // rAF pauses in background tabs; the timeout keeps those up to date too.
+    requestAnimationFrame(() => { if (applyScheduled.current) applyRemoteChanges(); });
+    window.setTimeout(() => { if (applyScheduled.current) applyRemoteChanges(); }, 120);
+  }, [applyRemoteChanges]);
+
+  const addBoardFile = useCallback((file: BoardFile) => {
+    filesSeen.current.add(file.id);
+    filesRef.current[file.id] = file;
+    apiRef.current?.addFiles([file]);
+  }, []);
+
+  /** Someone else shared an image: fetch the encrypted bytes and give them to the canvas. */
+  const receiveBoardFile = useCallback(async (message: SceneFileMessage) => {
+    if (!secrets || filesRef.current[message.fileId]) return;
+    filesSeen.current.add(message.fileId);
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        const bytes = await downloadDecryptedBytes(roomId, secrets.key, secrets.capability, message.attachmentId, message.mimeType);
+        addBoardFile({ id: message.fileId, mimeType: message.mimeType, dataURL: bytesToDataUrl(bytes, message.mimeType), created: message.created });
+        return;
+      } catch (cause) {
+        if (attempt === 3) console.warn("[room] could not load a shared image", cause);
+        else await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
+      }
+    }
+  }, [addBoardFile, roomId, secrets]);
+
+  /** This client put an image on the canvas: encrypt it, store it, and tell everyone where it is. */
+  const shareBoardFile = useCallback(async (file: BoardFile) => {
+    if (!secrets) return;
+    filesSeen.current.add(file.id);
+    filesRef.current[file.id] = file;
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const { mimeType, bytes } = dataUrlToBytes(file.dataURL);
+        const attachmentId = crypto.randomUUID();
+        await uploadEncryptedBytes(roomId, secrets.key, secrets.capability, attachmentId, mimeType, bytes.buffer);
+        const message: SceneFileMessage = { type: "scene-file", fileId: file.id, attachmentId, mimeType, created: file.created ?? Date.now() };
+        await socketRef.current?.send("scene", message);
+        return;
+      } catch (cause) {
+        lastError = cause;
+        // Quota and size errors won't fix themselves; network hiccups usually do.
+        const status = (cause as { status?: number }).status;
+        if (status && status >= 400 && status < 500 && status !== 429) break;
+        await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+      }
+    }
+    setError(`An image couldn't be shared with the group${lastError instanceof Error && lastError.message ? `: ${lastError.message}` : "."}`);
+  }, [roomId, secrets]);
+
+  const announce = useCallback(() => {
+    if (myPresenceRef.current) sendEphemeral(myPresenceRef.current);
+  }, [sendEphemeral]);
+
+  /** Someone's socket closed. Ask who is still here and drop whoever doesn't answer. */
+  const rollCall = useCallback(() => {
+    const startedAt = Date.now();
+    sendEphemeral({ type: "roll-call", clientId: clientId.current });
+    window.setTimeout(() => {
+      replacePresence(pruneSilent(presenceRef.current, lastSeen.current, startedAt, clientId.current));
+      for (const id of cursorTargets.current.keys()) if (!presenceRef.current[id]) cursorTargets.current.delete(id);
+    }, 4000);
+  }, [replacePresence, sendEphemeral]);
+
   const handleEvent = useCallback((event: DecryptedEvent) => {
     if (event.channel === "scene") {
-      const patch = event.payload as ScenePatch;
-      if (patch.type !== "scene-patch") return;
-      const reconciled = reconcileElements(elementsRef.current, patch.elements);
-      elementsRef.current = reconciled;
-      setSceneElements(reconciled);
-      for (const element of reconciled) versionsRef.current.set(element.id, `${element.version ?? 0}:${element.versionNonce ?? 0}:${Boolean(element.isDeleted)}`);
-      applyingRemote.current = true;
-      apiRef.current?.updateScene({ elements: reconciled });
-      if (remoteNoticeTimer.current) window.clearTimeout(remoteNoticeTimer.current);
-      remoteNoticeTimer.current = window.setTimeout(() => setRemoteNotice(`The board received updates at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`), 650);
-      queueMicrotask(() => { applyingRemote.current = false; });
+      const message = event.payload as ScenePatch | SceneFileMessage;
+      if (message?.type === "scene-file") { void receiveBoardFile(message); return; }
+      if (message?.type !== "scene-patch" || !Array.isArray(message.elements)) return;
+      for (const element of message.elements) {
+        if (!element?.id) continue;
+        const queued = pendingRemote.current.get(element.id);
+        if (!queued || reconcileElements([queued], [element])[0] === element) pendingRemote.current.set(element.id, element);
+      }
+      scheduleRemoteApply();
       return;
     }
     if (event.channel === "session" || event.channel === "control") {
@@ -91,19 +232,49 @@ export function Room({ roomId }: { roomId: string }) {
       return;
     }
     if (event.channel === "presence") {
-      const person = event.payload as PresenceState;
-      if (!person?.clientId) return;
-      setPresence((current) => {
-        // Presence isn't stored by the server, so greet newcomers once so they see who is already here.
-        if (!current[person.clientId] && myPresenceRef.current && person.clientId !== myPresenceRef.current.clientId) {
-          void socketRef.current?.send("presence", myPresenceRef.current);
+      const payload = event.payload;
+      const me = myPresenceRef.current;
+      if (isPresenceMessage(payload)) {
+        if (payload.clientId === clientId.current) return;
+        lastSeen.current.set(payload.clientId, Date.now());
+        if (payload.type === "cursor") {
+          cursorTargets.current.set(payload.clientId, payload.x === null || payload.y === null ? null : { x: payload.x, y: payload.y, down: payload.down, at: Date.now() });
+          // A cursor from someone we haven't heard announce themselves: ask them to.
+          if (!presenceRef.current[payload.clientId] && me) announce();
+        } else if (payload.type === "leave") {
+          cursorTargets.current.delete(payload.clientId);
+          const { [payload.clientId]: _gone, ...rest } = presenceRef.current;
+          replacePresence(rest);
+        } else if (payload.type === "roll-call") {
+          announce();
         }
-        return { ...current, [person.clientId]: person };
-      });
+        return;
+      }
+      if (!isPresenceState(payload) || payload.clientId === clientId.current) return;
+      lastSeen.current.set(payload.clientId, Date.now());
+      const isNew = !presenceRef.current[payload.clientId];
+      replacePresence({ ...presenceRef.current, [payload.clientId]: payload });
+      if (me && mustRepickColor(me, [payload])) {
+        // Same colour as someone who was here first: take a free one and tell everyone.
+        const taken = Object.values(presenceRef.current).filter((person) => person.clientId !== me.clientId).map((person) => person.color);
+        myPresenceRef.current = { ...me, color: pickColor(me.clientId, taken) };
+        replacePresence({ ...presenceRef.current, [me.clientId]: myPresenceRef.current });
+        announce();
+      } else if (isNew && me) {
+        // Presence isn't stored by the server, so greet newcomers so they see who is already here.
+        announce();
+      }
     }
-  }, []);
+  }, [announce, receiveBoardFile, replacePresence, scheduleRemoteApply]);
 
   useEffect(() => () => { if (remoteNoticeTimer.current) window.clearTimeout(remoteNoticeTimer.current); }, []);
+
+  // Errors disappear by themselves; they never stay on screen for the whole session.
+  useEffect(() => {
+    if (!error) return;
+    const timer = window.setTimeout(() => setError(""), TOAST_MS);
+    return () => window.clearTimeout(timer);
+  }, [error]);
 
   // Idea sparks are public prompts served by the Java server; load the deck once.
   useEffect(() => {
@@ -120,19 +291,32 @@ export function Room({ roomId }: { roomId: string }) {
 
   useEffect(() => {
     if (!secrets) return;
+    let undecryptable = 0;
     const socket = new RoomSocket(
       roomId,
       secrets.key,
       secrets.capability,
-      (nextStatus, nextQueued) => { setStatus(nextStatus); setQueued(nextQueued); },
+      (nextStatus, nextQueued) => {
+        setStatus(nextStatus);
+        setQueued(nextQueued);
+        if (nextStatus === "online") batcher.resume();
+      },
       setRole,
       handleEvent,
-      setError
+      (problem) => {
+        // The server dropped an update: send the latest copy of what changed again, quietly.
+        if (problem.kind === "rate-limited") batcher.replayRecent();
+        else if (problem.kind === "undecryptable") {
+          undecryptable++;
+          console.warn(`[room] ${undecryptable} update(s) could not be decrypted with this link and were skipped.`);
+        } else setError(problem.message);
+      },
+      () => rollCall()
     );
     socketRef.current = socket;
     socket.connect();
     return () => socket.close();
-  }, [roomId, secrets, handleEvent]);
+  }, [roomId, secrets, handleEvent, batcher, rollCall]);
 
   useEffect(() => {
     localStorage.setItem(`impeccable-board:ideas:${roomId}`, JSON.stringify(ideas));
@@ -140,16 +324,35 @@ export function Room({ roomId }: { roomId: string }) {
 
   useEffect(() => {
     if (!joined || status !== "online") return;
+    const others = Object.values(presenceRef.current).filter((person) => person.clientId !== clientId.current);
     const person: PresenceState = {
       clientId: clientId.current,
       name,
-      color: avatarColors[Math.abs(hash(name)) % avatarColors.length],
+      // Keep our colour across reconnects; otherwise take one nobody here is using.
+      color: myPresenceRef.current?.color ?? pickColor(clientId.current, others.map((other) => other.color)),
       ready: true
     };
     myPresenceRef.current = person;
-    setPresence((current) => ({ ...current, [person.clientId]: person }));
-    void send("presence", person);
-  }, [joined, name, send, status]);
+    replacePresence({ ...presenceRef.current, [person.clientId]: person });
+    sendEphemeral(person);
+  }, [joined, name, replacePresence, sendEphemeral, status]);
+
+  // Heartbeat and clean-up, so people who closed the tab or lost their connection disappear.
+  useEffect(() => {
+    if (!joined) return;
+    const heartbeat = window.setInterval(() => {
+      announce();
+      const silentSince = Date.now() - SILENT_AFTER_MS;
+      replacePresence(pruneSilent(presenceRef.current, lastSeen.current, silentSince, clientId.current));
+      for (const id of cursorTargets.current.keys()) if (!presenceRef.current[id]) cursorTargets.current.delete(id);
+    }, HEARTBEAT_MS);
+    const leave = () => sendEphemeral({ type: "leave", clientId: clientId.current });
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.clearInterval(heartbeat);
+      window.removeEventListener("pagehide", leave);
+    };
+  }, [announce, joined, replacePresence, sendEphemeral]);
 
   useEffect(() => {
     if (!joined || role !== "facilitator" || session) return;
@@ -190,8 +393,10 @@ export function Room({ roomId }: { roomId: string }) {
   }
 
   const sceneSignatureRef = useRef("");
-  const onSceneChange = useCallback((elements: readonly any[], appState: any) => {
+  const onSceneChange = useCallback((elements: readonly any[], appState: any, files?: Record<string, BoardFile>) => {
     viewStore.fromAppState(appState);
+    // Images pasted or dropped here exist only in this browser until they are uploaded.
+    if (roleRef.current !== "viewer") for (const file of unseenFiles(files, filesSeen.current)) void shareBoardFile(file);
     // Excalidraw calls onChange on every render (pointer moves, app state). Only
     // touch React state when the elements really changed, or the two re-render each other forever.
     const signature = elements.map((element) => `${element.id}:${element.version ?? 0}:${element.versionNonce ?? 0}:${Boolean(element.isDeleted)}`).join("|");
@@ -199,10 +404,14 @@ export function Room({ roomId }: { roomId: string }) {
     sceneSignatureRef.current = signature;
     elementsRef.current = [...elements];
     setSceneElements([...elements]);
-    if (applyingRemote.current || role === "viewer") return;
+    if (applyingRemote.current || roleRef.current === "viewer") return;
     const patch = changedElements(versionsRef.current, elements);
-    if (patch.length) void send("scene", { type: "scene-patch", elements: patch });
-  }, [role, send, viewStore]);
+    if (patch.length) batcher.add(patch);
+  }, [batcher, shareBoardFile, viewStore]);
+
+  const onPointerUpdate = useCallback((payload: { pointer: { x: number; y: number }; button: "down" | "up" }) => {
+    cursorSender.push({ x: payload.pointer.x, y: payload.pointer.y, down: payload.button === "down" });
+  }, [cursorSender]);
 
   async function setPhase(phase: SessionPhase) {
     if (!session || role !== "facilitator") return;
@@ -341,16 +550,24 @@ export function Room({ roomId }: { roomId: string }) {
       <PhaseTabs session={activeSession} role={role} onAdvance={advance} />
 
       <div className={`room-workspace ${drawerOpen ? "room-workspace--drawer" : ""}`}>
-        <section ref={canvasRef} className={`canvas-wrap ${structuredOpen ? "canvas-wrap--structured" : ""}`} aria-label={structuredOpen ? "Board as a list" : "Shared brainstorm canvas"}>
+        <section ref={canvasRef} className={`canvas-wrap ${structuredOpen ? "canvas-wrap--structured" : ""}`} aria-label={structuredOpen ? "Board as a list" : "Shared brainstorm canvas"}
+          onPointerLeave={() => cursorSender.push({ x: null, y: null, down: false })}>
           {activeSession.phase === "private-input" && <div className="canvas-private-veil"><LockKeyhole size={20} /><span>Board paused while everyone thinks solo</span><small>Write your ideas in the notebook on the right →</small></div>}
           <div className="canvas-engine" aria-hidden={structuredOpen}>
             <Excalidraw
-              excalidrawAPI={(api) => { apiRef.current = api; }}
+              excalidrawAPI={(api) => {
+                apiRef.current = api;
+                // Images or changes that arrived while the canvas was mounting.
+                const files = Object.values(filesRef.current);
+                if (files.length) api.addFiles(files as any);
+                if (pendingRemote.current.size) scheduleRemoteApply();
+              }}
               onChange={onSceneChange}
+              onPointerUpdate={onPointerUpdate}
               viewModeEnabled={canvasLocked}
               theme="light"
               name="Brainstorm"
-              initialData={{ elements: elementsRef.current, appState: { viewBackgroundColor: "transparent", currentItemRoughness: 0, currentItemStrokeColor: inkColor, currentItemFontFamily: 5, currentItemRoundness: "round" } as any }}
+              initialData={{ elements: elementsRef.current, files: filesRef.current as any, appState: { viewBackgroundColor: "transparent", currentItemRoughness: 0, currentItemStrokeColor: inkColor, currentItemFontFamily: 5, currentItemRoundness: "round" } as any }}
               UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false } }}
             />
           </div>
@@ -360,6 +577,7 @@ export function Room({ roomId }: { roomId: string }) {
                 onTemplate={(id) => void placeTemplate(id)} onSpark={() => shakeSpark()} onLibrary={() => apiRef.current?.toggleSidebar({ name: "default" })} />
               <CanvasOverlay store={viewStore} elements={sceneElements} reactions={reactions} myId={clientId.current}
                 canReact={role !== "viewer" && activeSession.phase !== "private-input" && activeSession.phase !== "lobby" && activeSession.phase !== "closed"} onReact={react} />
+              <RemoteCursors store={viewStore} targets={cursorTargets} people={Object.values(presence)} myId={clientId.current} />
             </>
           )}
           {spark && sparkDeck && <SparkCard spark={spark} kinds={sparkDeck.kinds} onShuffle={() => shakeSpark()} onClose={() => setSpark(null)}

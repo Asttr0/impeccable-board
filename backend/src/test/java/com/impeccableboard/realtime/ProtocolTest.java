@@ -67,4 +67,19 @@ class ProtocolTest {
         assertTrue(RoomSocket.limited(times, 500));
         assertFalse(RoomSocket.limited(times, 1100));
     }
+
+    @Test
+    void ephemeralMessagesHaveTheirOwnBudget() {
+        var times = new ArrayDeque<Long>();
+        for (int i = 0; i < RoomSocket.MAX_EPHEMERAL_PER_SECOND; i++) assertFalse(RoomSocket.limited(times, 100, RoomSocket.MAX_EPHEMERAL_PER_SECOND));
+        assertTrue(RoomSocket.limited(times, 200, RoomSocket.MAX_EPHEMERAL_PER_SECOND));
+    }
+
+    @Test
+    void replayPagesCarryTheirEvents() {
+        var json = read(Protocol.replay(List.of(new Protocol.LoggedEvent(7, ENVELOPE), new Protocol.LoggedEvent(8, ENVELOPE))));
+        assertEquals("replay", json.getString("type"));
+        assertEquals(2, json.getJsonArray("events").size());
+        assertEquals(8, json.getJsonArray("events").getJsonObject(1).getInt("seq"));
+    }
 }
