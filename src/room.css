@@ -25,6 +25,7 @@
 .connection--connecting { color: var(--ink-soft); background: var(--paper-edge); }
 .presence { display: flex; align-items: center; padding-left: 8px; }
 .presence > span { width: 30px; height: 30px; margin-left: -7px; display: grid; place-items: center; color: var(--ink); background: var(--avatar, var(--hl-blue)); border: 2px solid var(--ink); border-radius: 50%; font-size: 10px; font-weight: 850; }
+.presence > span[style] { color: white; }
 .presence .presence__more { background: var(--paper-edge); }
 .role-chip { min-height: 28px; padding: 0 10px; display: inline-flex; align-items: center; gap: 5px; border: 1.5px solid var(--ink); border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: capitalize; }
 .role-chip--facilitator { background: var(--hl-yellow); }
@@ -135,6 +136,13 @@
 
 /* Reactions drawn over the canvas */
 .canvas-overlay { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
+.remote-cursors { position: absolute; inset: 0; z-index: 7; pointer-events: none; overflow: hidden; }
+.remote-cursor { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 180ms ease; will-change: transform; }
+.remote-cursor.is-visible { opacity: 1; }
+.remote-cursor svg { display: block; overflow: visible; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.35)); transition: transform 120ms ease; transform-origin: 2px 2px; }
+.remote-cursor path { fill: var(--cursor); stroke: white; stroke-width: 1.6; stroke-linejoin: round; }
+.remote-cursor.is-down svg { transform: scale(.82); }
+.remote-cursor span { position: absolute; left: 14px; top: 17px; max-width: 160px; padding: 2px 8px 3px; overflow: hidden; color: white; background: var(--cursor); border: 1.5px solid white; border-radius: 999px 999px 999px 4px; box-shadow: 0 1px 3px rgba(0,0,0,.25); font-size: 11px; font-weight: 750; line-height: 1.35; white-space: nowrap; text-overflow: ellipsis; }
 .hot-glow { position: absolute; border-radius: 18px; box-shadow: 0 0 0 3px var(--hl-yellow-strong), 0 0 28px 8px rgba(255, 196, 0, .45); animation: glow 2.4s ease-in-out infinite; }
 @keyframes glow { 50% { box-shadow: 0 0 0 3px var(--hl-pink-strong), 0 0 34px 12px rgba(255, 126, 182, .4); } }
 .stamp-row { position: absolute; display: flex; gap: 3px; transform: translateX(-100%); }
@@ -264,6 +272,8 @@
 .attachment-quota > span { height: 100%; display: block; border-radius: inherit; background: var(--hl-blue-strong); }
 .attachment-quota small { position: absolute; left: 0; top: 11px; color: var(--muted); font-size: 10px; white-space: nowrap; }
 
+.error-toast { animation: toast-in 220ms var(--ease) both; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 .error-toast { position: fixed; right: 18px; bottom: 18px; z-index: 95; max-width: 420px; min-height: 48px; padding: 8px 8px 8px 16px; display: flex; align-items: center; gap: 12px; color: white; background: var(--danger); border: 2px solid var(--ink); border-radius: 12px; box-shadow: 4px 4px 0 var(--ink); font-size: 13px; font-weight: 650; }
 .error-toast button { width: 30px; height: 30px; border: 0; display: grid; place-items: center; color: white; background: rgba(255,255,255,.18); border-radius: 8px; }
 .structured-toggle { color: #dbe3ff; }.structured-toggle.is-active { color: var(--ink); background: var(--yellow); }

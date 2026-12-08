@@ -52,7 +52,15 @@ public final class Protocol {
     }
 
     public static String welcome(String role, List<LoggedEvent> events) {
-        StringBuilder out = new StringBuilder("{\"type\":\"welcome\",\"role\":").append(quote(role)).append(",\"events\":[");
+        return events(new StringBuilder("{\"type\":\"welcome\",\"role\":").append(quote(role)).append(",\"events\":["), events);
+    }
+
+    /** A further page of stored events, sent right after the welcome for long notebooks. */
+    public static String replay(List<LoggedEvent> events) {
+        return events(new StringBuilder("{\"type\":\"replay\",\"events\":["), events);
+    }
+
+    private static String events(StringBuilder out, List<LoggedEvent> events) {
         for (int i = 0; i < events.size(); i++) {
             if (i > 0) out.append(',');
             LoggedEvent event = events.get(i);

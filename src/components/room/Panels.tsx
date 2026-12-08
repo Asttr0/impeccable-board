@@ -6,7 +6,8 @@ import {
 import { exportToBlob, exportToSvg } from "@excalidraw/excalidraw";
 import type { ActionItem, RoomRole, SessionPhase, SessionState } from "../../../shared/protocol";
 import { projectCalendar } from "../../lib/calendar";
-import { actionIssue, decisionMarkdown, excalidrawExportDocument, exportBundle, githubIssueBundle } from "../../lib/exports";
+import { filesFor } from "../../lib/boardFiles";
+import { actionIssue, decisionMarkdown, excalidrawExportDocument, exportBundle, githubIssueBundle, liveElements } from "../../lib/exports";
 import { elementLabel } from "../../lib/notes";
 import { hottest, reactionCounts, reactionKinds, type ReactionState } from "../../lib/reactions";
 import { recipeField } from "../../lib/recipes";
@@ -219,7 +220,7 @@ function PlanPanel(props: DrawerProps) {
         <datalist id="room-people">{people.map((person) => <option key={person} value={person} />)}</datalist>
       </div>
       {role === "facilitator" && session.phase === "commit" && <button className="button button--signal button--wide" onClick={() => void setPhase("closed")} disabled={!requiredComplete}><LockKeyhole size={17} /> Close the notebook</button>}
-      <ExportActions roomId={roomId} session={session} elements={elements} people={people} />
+      <ExportActions roomId={roomId} session={session} elements={elements} people={people} api={api} />
     </div>
   );
 }
@@ -233,12 +234,17 @@ function download(name: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function ExportActions({ roomId, session, elements, people }: { roomId: string; session: SessionState; elements: any[]; people: string[] }) {
+function ExportActions({ roomId, session, elements, people, api }: { roomId: string; session: SessionState; elements: any[]; people: string[]; api: any }) {
+  /** The board exactly as it is now: read from the live canvas, without erased or deleted drawings. */
+  function board() {
+    const current = liveElements((api?.getSceneElements?.() ?? elements) as any[]);
+    return { elements: current, files: filesFor(current, api?.getFiles?.()) };
+  }
   async function image(kind: "png" | "svg") {
-    const visible = elements.filter((element) => !element.isDeleted);
+    const { elements: visible, files } = board();
     const appState = { exportWithDarkMode: false, exportBackground: true, viewBackgroundColor: "#fffdf7" } as any;
-    if (kind === "png") download("brainstorm.png", await exportToBlob({ elements: visible, appState, files: null, mimeType: "image/png" }));
-    else download("brainstorm.svg", new Blob([(await exportToSvg({ elements: visible, appState, files: null })).outerHTML], { type: "image/svg+xml" }));
+    if (kind === "png") download("brainstorm.png", await exportToBlob({ elements: visible, appState, files, mimeType: "image/png" }));
+    else download("brainstorm.svg", new Blob([(await exportToSvg({ elements: visible, appState, files })).outerHTML], { type: "image/svg+xml" }));
   }
   const hasDates = Boolean(session.deadline) || session.decision.actions.some((task) => task.dueDate);
   return (
@@ -249,8 +255,8 @@ function ExportActions({ roomId, session, elements, people }: { roomId: string; 
         <button onClick={() => download("project-plan.ics", new Blob([projectCalendar(roomId, session)], { type: "text/calendar" }))} disabled={!hasDates} title={hasDates ? "Add deadlines to your calendar" : "Set a due date first"}><CalendarPlus size={17} /> Calendar</button>
         <button onClick={() => void image("png")}><Download size={17} /> PNG</button>
         <button onClick={() => void image("svg")}><Download size={17} /> SVG</button>
-        <button onClick={() => download("board.excalidraw", new Blob([JSON.stringify(excalidrawExportDocument(session, elements, location.origin), null, 2)], { type: "application/json" }))}><Download size={17} /> Board file</button>
-        <button onClick={() => download("project.json", new Blob([JSON.stringify(exportBundle(roomId, session, elements), null, 2)], { type: "application/json" }))}><FileJson size={17} /> JSON</button>
+        <button onClick={() => { const current = board(); download("board.excalidraw", new Blob([JSON.stringify(excalidrawExportDocument(session, current.elements, location.origin, current.files), null, 2)], { type: "application/json" })); }}><Download size={17} /> Board file</button>
+        <button onClick={() => download("project.json", new Blob([JSON.stringify(exportBundle(roomId, session, board().elements), null, 2)], { type: "application/json" }))}><FileJson size={17} /> JSON</button>
         <button onClick={() => download("github-issues.json", new Blob([JSON.stringify(githubIssueBundle(roomId, session), null, 2)], { type: "application/json" }))}><Github size={17} /> GitHub issues</button>
       </div>
       {session.decision.actions.length > 0 && (

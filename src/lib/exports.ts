@@ -7,6 +7,20 @@ export interface PortableIssue {
   sourceElementIds: string[];
 }
 
+interface SceneElement { id: string; isDeleted?: boolean; containerId?: string | null; frameId?: string | null }
+
+/**
+ * What is actually on the board now: no erased or deleted elements, and no text left
+ * behind by a deleted note or shape, or a deleted frame's contents.
+ * Exports must use this, never the raw element log.
+ */
+export function liveElements<T extends SceneElement>(elements: readonly T[]): T[] {
+  const live = new Set(elements.filter((element) => !element.isDeleted).map((element) => element.id));
+  return elements.filter((element) => !element.isDeleted
+    && (!element.containerId || live.has(element.containerId))
+    && (!element.frameId || live.has(element.frameId)));
+}
+
 function refs(ids: string[]): string {
   return ids.length ? ids.map((id) => `\`${id}\``).join(", ") : "None linked";
 }
@@ -67,14 +81,14 @@ export function attachmentExportManifest(session: SessionState): AttachmentExpor
   };
 }
 
-export function excalidrawExportDocument(session: SessionState, elements: unknown[], source: string) {
+export function excalidrawExportDocument(session: SessionState, elements: unknown[], source: string, files: Record<string, unknown> = {}) {
   return {
     type: "excalidraw",
     version: 2,
     source,
     elements,
     appState: {},
-    files: {},
+    files,
     impeccableBoard: { attachmentExport: attachmentExportManifest(session) }
   };
 }
