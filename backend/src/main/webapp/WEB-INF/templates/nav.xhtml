@@ -4,9 +4,15 @@
                 xmlns:nb="jakarta.faces.composite/nb">
   <header class="landing__nav">
     <nb:brand/>
-    <a class="nav-link" href="#{request.contextPath}/#how-it-works">How it works</a>
-    <a class="nav-link" href="#{request.contextPath}/kits">Project kits</a>
-    <a class="nav-link" href="#{request.contextPath}/privacy">What the server sees</a>
-    <a class="nav-link" href="https://github.com/Asttr0/impeccable-board" target="_blank" rel="noreferrer">Source</a>
+    <nav class="landing__links" aria-label="Main">
+      <a class="nav-link" href="#{request.contextPath}/#how-it-works">How it works</a>
+      <a class="nav-link" href="#{request.contextPath}/kits">Project kits</a>
+      <a class="nav-link" href="#{request.contextPath}/privacy">What the server sees</a>
+      <a class="nav-link" href="https://github.com/Asttr0/impeccable-board" target="_blank" rel="noreferrer">Source</a>
+    </nav>
+    <a class="ink-pill" href="#{request.contextPath}/#start">
+      <span class="ink-pill__label">Start a notebook</span>
+      <span class="ink-pill__disc" aria-hidden="true"><nb:icon name="arrow-right" size="15"/></span>
+    </a>
   </header>
 </ui:composition>
