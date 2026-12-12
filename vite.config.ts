@@ -6,6 +6,8 @@ import react from "@vitejs/plugin-react";
 // that the Faces templates link to: assets/room.js, assets/room.css, assets/fonts.css.
 export default defineConfig({
   plugins: [react()],
+  // Printed in the browser console, so you can tell which canvas build a deployment serves.
+  define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   build: {
     sourcemap: true,
     manifest: true,

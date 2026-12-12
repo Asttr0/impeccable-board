@@ -5,10 +5,12 @@
  */
 @property --hole { syntax: "<length>"; inherits: false; initial-value: 0px; }
 
-.sprint-shell {
+:root {
   --display: "Public Sans Variable", system-ui, sans-serif;
   --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
   --rise: cubic-bezier(.2, .9, .1, 1);
+}
+.sprint-shell {
   width: 100vw; height: 100vh; display: grid; grid-template-rows: 64px minmax(0, 1fr); overflow: hidden;
   color: var(--ink); background: var(--paper-warm);
 }
@@ -20,8 +22,8 @@
 .word-mask { display: inline-block; overflow: hidden; padding: .06em .02em 0; margin: 0 .1em -.06em; vertical-align: top; }
 .word-mask > span { display: inline-block; animation: word-rise 1s var(--rise) calc(var(--d, 0s) + var(--i, 0) * 70ms) both; }
 @keyframes word-rise { from { transform: translateY(108%); } }
-.sprint-shell .cta, .vote-sheet .cta { min-height: 44px; padding: 0 22px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: white; font-weight: 750; font-size: 15px; border: 2px solid var(--ink); border-radius: 999px; background: linear-gradient(var(--ink), var(--ink)) no-repeat left center / 0% 100%, var(--pen); transition: background-size 520ms var(--ease), transform 180ms var(--ease); }
-.sprint-shell .cta:hover:not(:disabled), .vote-sheet .cta:hover:not(:disabled) { background-size: 100% 100%, auto; }
+.sprint-shell .cta, .vote-sheet .cta, .join-stage .cta { min-height: 44px; padding: 0 22px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: white; font-weight: 750; font-size: 15px; border: 2px solid var(--ink); border-radius: 999px; background: linear-gradient(var(--ink), var(--ink)) no-repeat left center / 0% 100%, var(--pen); transition: background-size 520ms var(--ease), transform 180ms var(--ease); }
+.sprint-shell .cta:hover:not(:disabled), .vote-sheet .cta:hover:not(:disabled), .join-stage .cta:hover:not(:disabled) { background-size: 100% 100%, auto; }
 .sprint-shell .cta:active:not(:disabled), .vote-sheet .cta:active:not(:disabled) { transform: translateY(1px); }
 
 /* ---------- Top bar ---------- */
@@ -229,3 +231,14 @@
   .sprint-shell *, .curtain, .vote-sheet { animation-duration: 1ms !important; animation-delay: 0s !important; }
   .curtain { display: none; }
 }
+
+/* ---------- Join: your name, under the session's name ---------- */
+.join-stage { min-height: 100vh; padding: 60px 5vw; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; text-align: center; color: var(--ink); background-color: var(--paper-warm); background-image: radial-gradient(#d6ccb6 1.2px, transparent 1.2px); background-size: 24px 24px; }
+.join-title { margin: 0; max-width: 1200px; font-family: var(--display); font-size: clamp(48px, 8vw, 132px); font-weight: 900; line-height: .86; letter-spacing: -.04em; text-transform: uppercase; overflow-wrap: anywhere; }
+.join-title .word-mask:last-child { color: var(--pen); }
+.join-pad { width: min(520px, 100%); padding: 14px 14px 14px 46px; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; gap: 2px 14px; text-align: left; background-color: var(--paper); background-image: linear-gradient(90deg, transparent 0 32px, var(--margin) 32px 33.5px, transparent 33.5px); border: 2px solid var(--ink); border-radius: 3px; box-shadow: 6px 6px 0 var(--ink); animation: line-in 900ms var(--ease) 500ms both; }
+.join-pad label { grid-column: 1 / -1; font-family: var(--hand); font-size: 26px; font-weight: 700; line-height: 1.1; }
+.join-pad input { min-width: 0; height: 44px; padding: 0 2px; border: 0; border-bottom: 1.5px solid var(--rule); outline: none; color: var(--ink); background: transparent; font-size: 18px; font-weight: 650; }
+.join-pad input:focus-visible { border-bottom-color: var(--hl-blue-strong); }
+.join-pad input::placeholder { color: #a39eb5; font-weight: 400; }
+.join-stage .form-error { margin: 0; }

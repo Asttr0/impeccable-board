@@ -36,7 +36,7 @@ export function nextPhase(current: SessionPhase): SessionPhase | null {
  * The hackathon sprint has its own voting phase, so leave that one alone.
  */
 export function normalizeSession(state: SessionState): SessionState {
-  const phase = state.phase === "vote" && state.mode !== "hackathon" ? "cluster" : state.phase;
+  const phase = state.phase === "vote" && state.mode !== "hackathon" && state.recipe?.id !== "hackathon-sprint" ? "cluster" : state.phase;
   return phase === state.phase ? state : { ...state, phase };
 }
 

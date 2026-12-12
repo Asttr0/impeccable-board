@@ -14,7 +14,7 @@
   <ui:define name="title">Notebook — Impeccable Board</ui:define>
   <ui:define name="head">
     <ui:fragment rendered="#{notebook.found}">
-      <link rel="stylesheet" href="#{request.contextPath}/assets/room.css"/>
+      <link rel="stylesheet" href="#{request.contextPath}/assets/room.css?v=#{build.stamp}"/>
     </ui:fragment>
   </ui:define>
   <ui:define name="body">
@@ -45,6 +45,8 @@
   </ui:define>
   <ui:define name="scripts">
     <ui:fragment rendered="#{notebook.found}">
+      <!-- No ?v= stamp here: the canvas chunks import "./room.js" back, and a second URL would run it twice.
+           The server answers assets with Cache-Control: no-cache, so browsers re-check it on every load. -->
       <script type="module" src="#{request.contextPath}/assets/room.js"></script>
     </ui:fragment>
   </ui:define>

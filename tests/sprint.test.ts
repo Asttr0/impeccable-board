@@ -76,3 +76,13 @@ describe("old notebooks", () => {
     expect(normalizeSession({ ...base, phase: "vote", mode: "hackathon" }).phase).toBe("vote");
   });
 });
+
+import { sessionMode } from "../src/lib/sprint";
+describe("sessions saved without a mode", () => {
+  it("take the mode from the kit they started with", () => {
+    expect(sessionMode({ recipe: { id: "hackathon-sprint" } } as any)).toBe("hackathon");
+    expect(sessionMode({ recipe: { id: "notebook" } } as any)).toBe("notebook");
+    expect(sessionMode({ recipe: { id: "class-presentation" } } as any)).toBe("presentation");
+    expect(sessionMode({ mode: "notebook", recipe: { id: "hackathon-sprint" } } as any)).toBe("notebook");
+  });
+});

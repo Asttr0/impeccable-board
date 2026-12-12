@@ -736,7 +736,18 @@ export function Room({ roomId }: { roomId: string }) {
   }, [joined]);
 
   if (!secrets) return <MissingSecrets />;
-  if (!joined) return <LobbyGate name={name} setName={setName} join={join} status={status} error={error} />;
+  if (!joined) {
+    // The host's own session isn't written yet: show what they typed on the start page.
+    let draftTitle = "";
+    let draftMode = "";
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(`impeccable-board:draft:${roomId}`) ?? "null") as { question?: string; recipe?: { name?: string } } | null;
+      draftTitle = draft?.question ?? "";
+      draftMode = draft?.recipe?.name ?? "";
+    } catch { /* an older plain-text draft */ }
+    return <LobbyGate name={name} setName={setName} join={join} status={status} error={error}
+      title={session?.decision.question ?? draftTitle} mode={session?.recipe?.name ?? (draftMode || "Session")} />;
+  }
 
   const activeSession = session ?? createSession("Waiting for the host to open this notebook…");
   const canEdit = role !== "viewer" && activeSession.phase !== "closed";
@@ -904,22 +915,22 @@ export function Room({ roomId }: { roomId: string }) {
   );
 }
 
-function LobbyGate({ name, setName, join, status, error }: { name: string; setName: (name: string) => void; join: (event: React.FormEvent) => void; status: string; error: string }) {
+function LobbyGate({ name, setName, join, status, error, title, mode }: {
+  name: string; setName: (name: string) => void; join: (event: React.FormEvent) => void; status: string; error: string; title: string; mode: string;
+}) {
+  const words = (title || "Join in").split(/\s+/).filter(Boolean);
   return (
-    <main className="lobby-gate">
-      <div className="lobby-gate__brand"><Brand /></div>
-      <section className="lobby-ticket">
-        <h1>Pull up a chair ✏️</h1>
-        <p>Your name is only visible to your group. Nobody else, not even the server, can read this notebook.</p>
-        <form onSubmit={join}>
-          <label htmlFor="display-name">What should your group call you?</label>
-          <input id="display-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" maxLength={40} autoFocus />
-          <button className="button button--primary button--wide" disabled={status !== "online"}>Join the brainstorm <ArrowRight size={19} /></button>
-          {status !== "online" && <span className="join-status"><Signal size={16} /> Opening the encrypted notebook…</span>}
-          {error && <p className="form-error" role="alert">{error}</p>}
-        </form>
-        <div className="lobby-steps" aria-label="How it works">{phases.map((phase, index) => <span key={phase.id}><b>{index + 1}</b>{phase.short}</span>)}</div>
-      </section>
+    <main className="join-stage">
+      <p className="mono-eyebrow"><span>{mode}</span><span>End-to-end encrypted</span></p>
+      <h1 className="join-title" aria-label={title || "Join in"}>
+        {words.map((word, index) => <span className="word-mask" key={`${word}-${index}`}><span style={{ "--i": index } as React.CSSProperties}>{word}</span></span>)}
+      </h1>
+      <form className="join-pad" onSubmit={join}>
+        <label htmlFor="display-name">Your name</label>
+        <input id="display-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="What should the team call you?" maxLength={40} autoFocus autoComplete="nickname" />
+        <button className="cta" disabled={status !== "online"}>{status === "online" ? "Join" : "Opening…"} <ArrowRight size={17} /></button>
+      </form>
+      {error && <p className="form-error" role="alert">{error}</p>}
     </main>
   );
 }

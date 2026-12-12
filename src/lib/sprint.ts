@@ -23,8 +23,9 @@ export function modeForKit(recipe?: DecisionRecipe | null): SessionMode {
   return (recipe && kitModes[recipe.id]) || "presentation";
 }
 
+/** The session's mode. Sessions saved without one fall back to the kit they were started with. */
 export function sessionMode(session: SessionState | null | undefined): SessionMode {
-  return session?.mode ?? "presentation";
+  return session?.mode ?? modeForKit(session?.recipe);
 }
 
 export function nextSprintPhase(current: SessionPhase): SessionPhase | null {

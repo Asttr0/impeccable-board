@@ -10,6 +10,9 @@ import "./room.css";
 import "./sprint.css";
 import { Room } from "./components/Room";
 
+declare const __BUILD_TIME__: string;
+console.info(`[board] canvas built ${__BUILD_TIME__} (three modes)`);
+
 const root = document.getElementById("root")!;
 ReactDOM.createRoot(root).render(
   <React.StrictMode>
