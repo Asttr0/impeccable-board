@@ -1,0 +1,430 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, Check, Crown, Plus, Timer, X } from "lucide-react";
+import { exportToSvg } from "@excalidraw/excalidraw";
+import type { PresenceState, ReactionKind, RoomRole, SessionPhase, SessionState } from "../../../shared/protocol";
+import { highlighterColors } from "../../lib/notes";
+import { reactionCounts, reactionKinds, type ReactionState } from "../../lib/reactions";
+import {
+  boardIdeas, boardTitle, galleryLayout, leader, live, presentableBoards, sprintPhases, tally,
+  type BoardOwner, type CanvasBinding, type GallerySection, type VoteState
+} from "../../lib/sprint";
+import { useView, type ViewStore } from "../room/viewStore";
+
+export interface SprintRoomProps {
+  session: SessionState;
+  role: RoomRole;
+  me: string;
+  people: PresenceState[];
+  status: "connecting" | "online" | "offline";
+  binding: CanvasBinding;
+  store: ViewStore;
+  canvas: ReactNode;
+  dock: ReactNode;
+  cursors: ReactNode;
+  boards: Record<string, any[]>;
+  owners: Record<string, BoardOwner>;
+  /** Changes whenever any board does, so lists and pictures of boards refresh. */
+  boardsVersion: number;
+  votes: VoteState;
+  reactions: ReactionState;
+  floaters: Array<{ id: string; emoji: string; x: number }>;
+  onStart: (minutes: number) => void;
+  onAdvance: () => void;
+  onTimer: (endsAt: number | undefined) => void;
+  onSpotlight: (owner: string) => void;
+  onVote: (choice: string | null) => void;
+  onAddOption: (title: string) => void;
+  onChoose: (choice: string) => void;
+  onAddIdea: (text: string, fill: string) => void;
+  onRemoveIdea: (id: string) => void;
+  onFocusIdea: (id: string) => void;
+  onReact: (elementId: string, kind: ReactionKind | null) => void;
+}
+
+const hostAction: Partial<Record<SessionPhase, string>> = {
+  brainstorm: "End brainstorm",
+  discuss: "Start voting",
+  develop: "Finish prototype",
+  prototype: "Wrap up"
+};
+
+export function SprintRoom(props: SprintRoomProps) {
+  const { session, role, binding } = props;
+  const isHost = role === "facilitator";
+  const hackathon = session.mode === "hackathon";
+  const phase = session.phase;
+
+  if (hackathon && phase === "lobby") {
+    return (
+      <main className="sprint-shell sprint-shell--lobby">
+        <SprintLobby {...props} />
+        <Curtain session={session} />
+      </main>
+    );
+  }
+
+  const order = presentableBoards(props.boards, props.owners);
+  const action = isHost && hackathon ? hostAction[phase] : undefined;
+  return (
+    <main className={`sprint-shell is-${phase}`}>
+      <header className="sprint-bar">
+        <span className="sprint-bar__mark" aria-hidden="true">✦</span>
+        <strong className="sprint-bar__name" title={session.decision.question}>{session.decision.question}</strong>
+        {hackathon && <Stepper phase={phase} />}
+        <div className="sprint-bar__end">
+          {hackathon && (phase === "brainstorm" || phase === "develop" || phase === "prototype") && <Countdown endsAt={session.timerEndsAt} canControl={isHost} onSet={props.onTimer} />}
+          <Faces people={props.people} status={props.status} />
+          {action && (
+            <button className="ink-pill sprint-cta" onClick={props.onAdvance}>
+              <span className="ink-pill__label">{action}</span>
+              <span className="ink-pill__disc" aria-hidden="true"><ArrowRight size={15} /></span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div className={`sprint-stage ${binding === "own" ? "has-side" : ""}`}>
+        <section className="sprint-canvas" aria-label="Board">
+          {props.canvas}
+          {binding !== "gallery" && phase !== "closed" && props.dock}
+          {props.cursors}
+          {hackathon && binding === "own" && session.theme && <div className="theme-tag" key={session.theme}><small>Theme</small><b>{session.theme}</b></div>}
+          {hackathon && binding === "main" && session.winner && <WinnerTag session={session} boards={props.boards} owners={props.owners} />}
+          {binding === "gallery" && <GalleryOverlay store={props.store} boards={props.boards} order={order} owners={props.owners} spotlight={session.spotlight} reactions={props.reactions} isHost={isHost && phase === "discuss"} onPick={props.onSpotlight} />}
+          {phase === "discuss" && <DiscussDock {...props} order={order} isHost={isHost} />}
+          <div className="floaters" aria-hidden="true">
+            {props.floaters.map((item) => <span key={item.id} style={{ left: `${item.x}%` }}>{item.emoji}</span>)}
+          </div>
+        </section>
+        {binding === "own" && <IdeaSide {...props} />}
+      </div>
+
+      {phase === "vote" && <VoteSheet {...props} order={order} isHost={isHost} />}
+      {phase === "closed" && hackathon && <WrapCard session={session} />}
+      <Curtain session={session} />
+    </main>
+  );
+}
+
+/* ---------- Lobby: the session name, who's in, and the host's start ---------- */
+
+function SprintLobby({ session, role, people, status, onStart }: SprintRoomProps) {
+  const isHost = role === "facilitator";
+  const [minutes, setMinutes] = useState(10);
+  const words = session.decision.question.split(/\s+/).filter(Boolean);
+  return (
+    <section className="lobby-stage">
+      <p className="mono-eyebrow"><span>Hackathon idea sprint</span></p>
+      <h1 className="lobby-title" aria-label={session.decision.question}>
+        {words.map((word, index) => <span className="word-mask" key={`${word}-${index}`}><span style={{ "--i": index } as React.CSSProperties}>{word}</span></span>)}
+      </h1>
+      <div className="lobby-seal"><span>Theme sealed</span></div>
+      <ul className="lobby-people" aria-label="Who's here">
+        {people.map((person) => (
+          <li key={person.clientId} style={{ "--avatar": person.color } as React.CSSProperties}><i>{initials(person.name)}</i><span>{person.name}</span></li>
+        ))}
+      </ul>
+      {isHost ? (
+        <div className="lobby-start">
+          <div className="timer-pick" role="radiogroup" aria-label="Brainstorm timer">
+            <Timer size={15} aria-hidden="true" />
+            {[0, 5, 10, 15, 20].map((value) => (
+              <button key={value} role="radio" aria-checked={minutes === value} className={minutes === value ? "is-on" : ""} onClick={() => setMinutes(value)}>{value ? `${value}m` : "Off"}</button>
+            ))}
+          </div>
+          <button className="cta sprint-go" onClick={() => onStart(minutes)} disabled={status !== "online"}>Reveal the theme <ArrowRight size={17} /></button>
+        </div>
+      ) : (
+        <p className="lobby-wait"><span /><span /><span /> Waiting for the host</p>
+      )}
+    </section>
+  );
+}
+
+/* ---------- Header pieces ---------- */
+
+function Stepper({ phase }: { phase: SessionPhase }) {
+  const active = phase === "closed" ? sprintPhases.length : sprintPhases.findIndex((item) => item.id === phase);
+  return (
+    <ol className="stepper" aria-label="Sprint phases">
+      {sprintPhases.map((item, index) => (
+        <li key={item.id} className={index === active ? "is-active" : index < active ? "is-done" : ""} aria-current={index === active ? "step" : undefined}>
+          <span>{index < active ? <Check size={11} strokeWidth={3} /> : `0${index + 1}`}</span><b>{item.label}</b>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Faces({ people, status }: { people: PresenceState[]; status: string }) {
+  return (
+    <div className={`faces faces--${status}`} title={status === "online" ? "Live, end-to-end encrypted" : status}>
+      {people.slice(0, 5).map((person) => <span key={person.clientId} title={person.name} style={{ "--avatar": person.color } as React.CSSProperties}>{initials(person.name)}</span>)}
+      {people.length > 5 && <span className="faces__more">+{people.length - 5}</span>}
+    </div>
+  );
+}
+
+function format(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+function Countdown({ endsAt, canControl, onSet }: { endsAt?: number; canControl: boolean; onSet: (endsAt: number | undefined) => void }) {
+  const [now, setNow] = useState(Date.now());
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!endsAt) return;
+    const id = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [endsAt]);
+  const left = endsAt ? endsAt - now : 0;
+  const running = Boolean(endsAt) && left > 0;
+  if (!canControl && !running) return null;
+  const chip = <span className={`clock ${running ? "is-running" : ""} ${running && left < 30_000 ? "is-ending" : ""}`}><Timer size={14} />{running ? <b>{format(left)}</b> : null}</span>;
+  if (!canControl) return chip;
+  return (
+    <div className="clock-wrap">
+      <button className="clock-button" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-label={running ? `${format(left)} left` : "Set a timer"}>{chip}</button>
+      {open && (
+        <div className="clock-menu" role="menu">
+          {[5, 10, 15, 30].map((minutes) => <button key={minutes} role="menuitem" onClick={() => { onSet(Date.now() + minutes * 60_000); setOpen(false); }}>{minutes}m</button>)}
+          {running && <button role="menuitem" onClick={() => { onSet((endsAt ?? Date.now()) + 60_000); setOpen(false); }}>+1m</button>}
+          {running && <button role="menuitem" onClick={() => { onSet(undefined); setOpen(false); }} aria-label="Stop timer"><X size={14} /></button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- Brainstorm: your ideas, listed beside your private board ---------- */
+
+function IdeaSide({ boards, me, onAddIdea, onRemoveIdea, onFocusIdea, role, session }: SprintRoomProps) {
+  const ideas = boardIdeas(boards[me]);
+  const [draft, setDraft] = useState("");
+  const locked = role === "viewer" || session.phase !== "brainstorm";
+  const fill = highlighterColors[ideas.length % 4].fill;
+  function add() {
+    const text = draft.trim();
+    if (!text) return;
+    onAddIdea(text, fill);
+    setDraft("");
+  }
+  return (
+    <aside className="idea-side" aria-label="Your ideas">
+      <header><h2>Your ideas</h2><span>{ideas.length}</span></header>
+      {!locked && (
+        <form className="idea-pad" style={{ "--note": fill } as React.CSSProperties} onSubmit={(event) => { event.preventDefault(); add(); }}>
+          <textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="New idea" maxLength={200} rows={2}
+            onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); add(); } }} aria-label="New idea" />
+          <button type="submit" disabled={!draft.trim()} aria-label="Add to board"><Plus size={18} /></button>
+        </form>
+      )}
+      <ol className="idea-stack">
+        {ideas.map((idea, index) => (
+          <li key={idea.id} style={{ "--note": idea.fill || highlighterColors[0].fill, "--tilt": `${index % 2 ? 1 : -1}deg` } as React.CSSProperties}>
+            <button className="idea-stack__text" onClick={() => onFocusIdea(idea.id)}>{idea.text}</button>
+            {!locked && <button className="idea-stack__x" onClick={() => onRemoveIdea(idea.id)} aria-label="Remove idea"><X size={13} /></button>}
+          </li>
+        ))}
+      </ol>
+      <p className="idea-side__lock">Only you see this board</p>
+    </aside>
+  );
+}
+
+/* ---------- Discussion: everyone's boards in sections, one in the spotlight ---------- */
+
+function GalleryOverlay({ store, boards, order, owners, spotlight, reactions, isHost, onPick }: {
+  store: ViewStore; boards: Record<string, any[]>; order: string[]; owners: Record<string, BoardOwner>; spotlight?: string;
+  reactions: ReactionState; isHost: boolean; onPick: (owner: string) => void;
+}) {
+  const view = useView(store);
+  const sections: GallerySection[] = useMemo(() => galleryLayout(boards, order).sections, [boards, order]);
+  return (
+    <div className="gallery-overlay">
+      {sections.map((section) => {
+        const counts = reactionCounts(reactions, `board:${section.owner}`);
+        const style = {
+          left: (section.x + view.scrollX) * view.zoom,
+          top: (section.y + view.scrollY) * view.zoom,
+          width: section.width * view.zoom,
+          height: section.height * view.zoom,
+          "--avatar": owners[section.owner]?.color
+        } as React.CSSProperties;
+        return (
+          <div key={section.owner} className={`gallery-section ${spotlight === section.owner ? "is-on" : spotlight ? "is-off" : ""}`} style={style}>
+            <button className="gallery-section__name" disabled={!isHost} onClick={() => onPick(section.owner)}>
+              <i>{initials(owners[section.owner]?.name ?? "?")}</i>{owners[section.owner]?.name ?? "Someone"}
+              {reactionKinds.filter((kind) => counts[kind.id]).map((kind) => <em key={kind.id}>{kind.emoji}{counts[kind.id]}</em>)}
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function DiscussDock({ session, order, owners, boards, isHost, onSpotlight, reactions, me, onReact, role }: SprintRoomProps & { order: string[]; isHost: boolean }) {
+  const index = Math.max(0, order.indexOf(session.spotlight ?? ""));
+  const owner = order[index];
+  if (!owner) return <div className="discuss-dock discuss-dock--empty">No boards to show yet</div>;
+  const elementId = `board:${owner}`;
+  const counts = reactionCounts(reactions, elementId);
+  const mine = reactions[elementId]?.[me];
+  return (
+    <div className="discuss-dock" key={owner}>
+      <div className="discuss-dock__who">
+        {isHost && <button className="round" onClick={() => onSpotlight(order[(index - 1 + order.length) % order.length])} aria-label="Previous board" disabled={order.length < 2}><ArrowLeft size={16} /></button>}
+        <div>
+          <small>{String(index + 1).padStart(2, "0")} / {String(order.length).padStart(2, "0")}</small>
+          <b>{owners[owner]?.name ?? "Someone"}</b>
+          <span>{boardTitle(boards[owner] ?? [])}</span>
+        </div>
+        {isHost && <button className="round" onClick={() => onSpotlight(order[(index + 1) % order.length])} aria-label="Next board" disabled={order.length < 2}><ArrowRight size={16} /></button>}
+      </div>
+      <div className="discuss-dock__react" role="group" aria-label="React">
+        {reactionKinds.map((kind) => (
+          <button key={kind.id} className={mine === kind.id ? "is-mine" : ""} disabled={role === "viewer"} title={kind.label} aria-pressed={mine === kind.id}
+            onClick={() => onReact(elementId, mine === kind.id ? null : kind.id)}>
+            <span>{kind.emoji}</span>{counts[kind.id] ? <b>{counts[kind.id]}</b> : null}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Voting ---------- */
+
+function VoteSheet({ session, order, owners, boards, votes, me, isHost, role, onVote, onAddOption, onChoose, people }: SprintRoomProps & { order: string[]; isHost: boolean }) {
+  const counts = tally(votes);
+  const top = leader(votes);
+  const mine = votes[me];
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState("");
+  const total = Object.keys(votes).length;
+  const choices = [
+    ...order.map((owner) => ({ id: owner, title: boardTitle(boards[owner] ?? []), by: owners[owner]?.name ?? "Someone", owner })),
+    ...(session.options ?? []).map((option) => ({ id: option.id, title: option.title, by: "Together", owner: "" }))
+  ];
+  return (
+    <div className="vote-backdrop">
+      <section className="vote-sheet" role="dialog" aria-modal="true" aria-labelledby="vote-title">
+        <header>
+          <h2 id="vote-title"><span className="word-mask"><span>Pick</span></span> <span className="word-mask"><span style={{ "--i": 1 } as React.CSSProperties}>one.</span></span></h2>
+          <small>{total} / {Math.max(people.length, total)} voted</small>
+        </header>
+        <div className="vote-grid">
+          {choices.map((choice, index) => (
+            <article key={choice.id} className={`vote-card ${mine === choice.id ? "is-mine" : ""} ${top === choice.id ? "is-top" : ""}`} style={{ "--i": index } as React.CSSProperties}>
+              <button className="vote-card__body" disabled={role === "viewer"} onClick={() => onVote(mine === choice.id ? null : choice.id)} aria-pressed={mine === choice.id}>
+                {choice.owner ? <Thumb elements={boards[choice.owner] ?? []} /> : <div className="thumb thumb--new"><Plus size={22} /></div>}
+                <b>{choice.title}</b>
+                <small>{choice.by}</small>
+                <span className="vote-card__count" aria-label={`${counts[choice.id] ?? 0} votes`}>
+                  {Array.from({ length: counts[choice.id] ?? 0 }, (_, dot) => <i key={dot} />)}
+                </span>
+              </button>
+              {isHost && <button className="vote-card__crown" onClick={() => onChoose(choice.id)} title="Build this one" aria-label={`Build ${choice.title}`}><Crown size={15} /></button>}
+            </article>
+          ))}
+          {isHost && (adding ? (
+            <form className="vote-card vote-card--add" onSubmit={(event) => { event.preventDefault(); if (title.trim()) { onAddOption(title.trim()); setTitle(""); setAdding(false); } }}>
+              <textarea autoFocus value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="An idea you all agree on" rows={3}
+                onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } if (event.key === "Escape") setAdding(false); }} />
+              <button type="submit" className="cta" disabled={!title.trim()}>Add</button>
+            </form>
+          ) : (
+            <button className="vote-card vote-card--ghost" onClick={() => setAdding(true)}><Plus size={20} /><span>New idea</span></button>
+          ))}
+        </div>
+        {isHost && (
+          <footer>
+            <button className="cta" disabled={!top} onClick={() => top && onChoose(top)}>Build the winner <ArrowRight size={16} /></button>
+          </footer>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** A small picture of a board, drawn by Excalidraw. */
+function Thumb({ elements }: { elements: any[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const items = useMemo(() => live(elements), [elements]);
+  useEffect(() => {
+    let cancelled = false;
+    if (!items.length) return;
+    exportToSvg({ elements: items as any, appState: { exportBackground: false, viewBackgroundColor: "transparent" } as any, files: null, exportPadding: 12 })
+      .then((svg: SVGSVGElement) => {
+        if (cancelled || !ref.current) return;
+        svg.removeAttribute("width");
+        svg.removeAttribute("height");
+        ref.current.replaceChildren(svg);
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [items]);
+  return <div className="thumb" ref={ref} aria-hidden="true" />;
+}
+
+function WinnerTag({ session, boards, owners }: { session: SessionState; boards: Record<string, any[]>; owners: Record<string, BoardOwner> }) {
+  const option = session.options?.find((item) => item.id === session.winner);
+  const title = option ? option.title : boardTitle(boards[session.winner ?? ""] ?? [], owners[session.winner ?? ""]);
+  return <div className="theme-tag theme-tag--win"><small>{session.phase === "prototype" ? "Prototype" : "Building"}</small><b>{title}</b></div>;
+}
+
+function WrapCard({ session }: { session: SessionState }) {
+  const [open, setOpen] = useState(true);
+  if (!open) return null;
+  return (
+    <div className="wrap-card" role="status">
+      <span className="word-mask"><span>Shipped.</span></span>
+      <small>{session.decision.question}</small>
+      <button onClick={() => setOpen(false)} aria-label="Close"><X size={16} /></button>
+    </div>
+  );
+}
+
+/* ---------- The curtain: a full-screen moment when a phase begins ---------- */
+
+const curtainWords: Partial<Record<SessionPhase, string>> = {
+  discuss: "Discussion",
+  vote: "Voting",
+  develop: "Build it",
+  prototype: "Prototype",
+  closed: "Done"
+};
+
+export function Curtain({ session }: { session: SessionState }) {
+  const [shown, setShown] = useState<{ key: string; phase: SessionPhase } | null>(null);
+  const seen = useRef<string>("");
+  useEffect(() => {
+    const key = `${session.phase}:${session.phaseStartedAt}`;
+    if (seen.current === key) return;
+    const first = !seen.current;
+    seen.current = key;
+    // Only for a phase that just began, not one replayed when you open or reload the board.
+    if (Date.now() - session.phaseStartedAt > 8000) return;
+    if (first && session.phase === "lobby") return;
+    if (session.phase !== "brainstorm" && !curtainWords[session.phase]) return;
+    setShown({ key, phase: session.phase });
+    const timer = window.setTimeout(() => setShown(null), session.phase === "brainstorm" ? 3900 : 2300);
+    return () => window.clearTimeout(timer);
+  }, [session.phase, session.phaseStartedAt]);
+  if (!shown) return null;
+  const theme = shown.phase === "brainstorm";
+  const text = theme ? (session.theme ?? session.decision.question) : curtainWords[shown.phase] ?? "";
+  return (
+    <div className={`curtain ${theme ? "curtain--theme" : ""}`} key={shown.key} onClick={() => setShown(null)} role="status" aria-live="polite">
+      {theme && <p className="mono-eyebrow curtain__eyebrow"><span>Theme</span></p>}
+      <h2 className="curtain__text">
+        {text.split(/\s+/).filter(Boolean).map((word, index) => <span className="word-mask" key={`${word}-${index}`}><span style={{ "--i": index } as React.CSSProperties}>{word}</span></span>)}
+      </h2>
+      {theme && <span className="curtain__bar" aria-hidden="true" />}
+    </div>
+  );
+}
+
+export function initials(value: string): string { return value.split(/\s+/).filter(Boolean).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "?"; }

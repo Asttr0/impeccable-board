@@ -6,7 +6,22 @@ export type SessionPhase =
   | "reveal"
   | "cluster"
   | "commit"
-  | "closed";
+  | "closed"
+  // Hackathon idea sprint
+  | "brainstorm"
+  | "discuss"
+  | "vote"
+  | "develop"
+  | "prototype";
+
+/** The three kinds of session a host can start. */
+export type SessionMode = "hackathon" | "presentation" | "notebook";
+
+/** A vote option the host added that isn't anyone's board. */
+export interface SprintOption {
+  id: string;
+  title: string;
+}
 
 export type EnvelopeChannel = "scene" | "session" | "control" | "presence";
 
@@ -96,6 +111,35 @@ export interface SessionState {
   deadline?: string;
   recipe?: DecisionRecipe;
   attachments?: AttachmentReference[];
+  /** Missing on sessions made before modes existed: those use the classic four steps. */
+  mode?: SessionMode;
+  /** Hackathon: the theme everyone works on, revealed when the host starts. */
+  theme?: string;
+  /** Hackathon discussion: whose board everyone is looking at (a member id). */
+  spotlight?: string;
+  /** Hackathon vote: ideas the host added on top of everyone's boards. */
+  options?: SprintOption[];
+  /** Hackathon: the board (member id) or option id the group chose to build. */
+  winner?: string;
+}
+
+/**
+ * Hackathon brainstorm: a change to one person's private board. Boards travel encrypted
+ * like the shared one; the app only shows them to the group once discussion starts.
+ */
+export interface BoardPatchMessage {
+  type: "board-patch";
+  owner: string;
+  name: string;
+  color: string;
+  elements: any[];
+}
+
+/** Hackathon vote. One per member; a later one replaces it. `choice: null` takes it back. */
+export interface VoteMessage {
+  type: "vote";
+  voter: string;
+  choice: string | null;
 }
 
 export type ReactionKind = "fire" | "idea" | "love" | "hmm";
@@ -106,6 +150,8 @@ export interface ReactionMessage {
   clientId: string;
   elementId: string;
   kind: ReactionKind | null;
+  /** When it was sent, so only fresh reactions float across the screen. */
+  at?: number;
 }
 
 export interface PresenceState {

@@ -22,9 +22,11 @@
   var kitJson = sheet.getAttribute("data-kit");
   sessionStorage.setItem("impeccable-board:draft:" + roomId, JSON.stringify({
     question: (sessionStorage.getItem("impeccable-board:topic") || "").trim(),
+    theme: (sessionStorage.getItem("impeccable-board:theme") || "").trim(),
     recipe: kitJson ? JSON.parse(kitJson) : null
   }));
   sessionStorage.removeItem("impeccable-board:topic");
+  sessionStorage.removeItem("impeccable-board:theme");
 
   sheet.querySelector("[data-open]").href = link("facilitator");
   sheet.querySelectorAll("[data-copy]").forEach(function (button) {

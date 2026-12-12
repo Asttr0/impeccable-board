@@ -28,12 +28,12 @@ public class HeroBean {
     public record Task(String text, String due, boolean done, String sealed) {
     }
 
-    /** Topics the writing pad types out while it is empty. */
+    /** Session names the writing pad types out while it is empty. */
     static final List<String> EXAMPLES = List.of(
-            "What should our final-year project be about?",
-            "How could the canteen waste less food?",
-            "What could we build this weekend?",
-            "Which question will our paper answer?");
+            "Spring hack night",
+            "Robotics club demo day",
+            "CS50 final project jam",
+            "Green campus weekend");
 
     private List<Note> notes;
     private List<Task> tasks;

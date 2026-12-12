@@ -118,6 +118,20 @@ html.splash-skip { --t0: 0s; }
 .pad.is-sealed .pad__count { opacity: 0; }
 .pad.is-sealed .pad__seal { animation: stamp 1.6s var(--ease) both; }
 @keyframes stamp { 0% { opacity: 0; transform: rotate(-8deg) scale(1.6); } 18% { opacity: 1; transform: rotate(-8deg) scale(.96); } 26%, 78% { opacity: 1; transform: rotate(-8deg) scale(1); } 100% { opacity: 0; transform: rotate(-8deg) scale(1); } }
+/* Mode switch: three tabs clipped to the top of the pad */
+.modes { margin: -4px 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; list-style: none; }
+.modes li { position: relative; }
+.modes input { position: absolute; opacity: 0; pointer-events: none; }
+.modes label { min-height: 32px; padding: 0 14px; display: inline-flex; align-items: center; color: var(--ink-soft); border: 1.5px solid var(--ink); border-radius: 999px; font-size: 13px; font-weight: 750; cursor: pointer; transition: color 300ms var(--ease), background 300ms var(--ease), box-shadow 300ms var(--ease); }
+.modes label:hover { background: var(--paper-warm); }
+.modes input:checked + label { color: var(--paper); background: var(--ink); box-shadow: 2px 2px 0 var(--pen); }
+.modes input:focus-visible + label { outline: 3px solid var(--hl-blue-strong); outline-offset: 2px; }
+.pad__theme { margin-top: 2px; display: flex; align-items: baseline; gap: 12px; animation: line-in 500ms var(--ease) both; }
+.pad__theme[hidden] { display: none; }
+.pad__theme label { flex: none; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--pen); }
+.pad__theme input { flex: 1; min-width: 0; height: 34px; padding: 0 2px; border: 0; border-bottom: 1.5px solid var(--rule); outline: none; color: var(--ink); background: transparent; font-size: 17px; font-weight: 650; }
+.pad__theme input:focus-visible { border-bottom-color: var(--hl-blue-strong); }
+.pad__theme input::placeholder { color: #a39eb5; font-weight: 400; }
 .pad__footer { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .pad__select { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
 .pad__select select { max-width: 170px; border: 0; color: var(--ink-soft); background: transparent; font-size: 13px; font-weight: 650; }
@@ -168,7 +182,7 @@ html.splash-skip { --t0: 0s; }
   .intro__copy { font-size: clamp(13px, 1.05cqw, 16px); }
 
   .pad { position: absolute; z-index: 3; left: 2.2cqw; width: max(400px, 34cqw); bottom: 34px; }
-  .pad textarea { min-height: 34px; height: 34px; }
+  .pad textarea { min-height: 34px; height: 34px; resize: none; }
   .shelf { position: absolute; z-index: 3; left: 67cqw; right: 3cqw; bottom: 62px; }
   .promises { position: absolute; z-index: 3; left: 67cqw; right: 3cqw; bottom: 22px; }
 

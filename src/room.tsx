@@ -7,6 +7,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "@excalidraw/excalidraw/index.css";
 import "./room.css";
+import "./sprint.css";
 import { Room } from "./components/Room";
 
 const root = document.getElementById("root")!;

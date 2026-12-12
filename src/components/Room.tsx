@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Command as CommandIcon, Eye, ListTree, LockKeyhole, NotebookPen, PanelRightClose, PanelRightOpen, ShieldCheck, Signal, UsersRound, Wifi, WifiOff, X } from "lucide-react";
 import { Excalidraw, convertToExcalidrawElements } from "@excalidraw/excalidraw";
-import type { PresenceMessage, PresenceState, ReactionKind, RoomRole, SceneFileMessage, SessionPhase, SessionState } from "../../shared/protocol";
+import type { BoardPatchMessage, PresenceMessage, PresenceState, ReactionKind, RoomRole, SceneFileMessage, SessionPhase, SessionState } from "../../shared/protocol";
 import { downloadDecryptedBytes, uploadEncryptedBytes } from "../lib/attachments";
 import { bytesToDataUrl, dataUrlToBytes, unseenFiles, type BoardFile } from "../lib/boardFiles";
 import { parseRoomSecrets } from "../lib/crypto";
 import { isPresenceMessage, isPresenceState, mustRepickColor, pickColor, pruneSilent } from "../lib/presence";
 import { LatestThrottle, PatchBatcher } from "../lib/sceneSync";
 import { highlighterColors, inkColor, noteSkeleton, pairNoteText } from "../lib/notes";
-import { applyReaction, isReactionMessage, type ReactionState } from "../lib/reactions";
+import { applyReaction, isReactionMessage, reactionKinds, type ReactionState } from "../lib/reactions";
 import { changedElements, reconcileElements } from "../lib/reconcile";
 import { parseRecipe } from "../lib/recipes";
 import { createSession, daysUntil, nextPhase, normalizeSession, phases } from "../lib/session";
 import { loadSparks, nextSpark, type Spark, type SparkDeck } from "../lib/sparks";
 import { fetchTemplate, instantiateTemplate, loadTemplates, type CanvasTemplate, type TemplateId } from "../lib/templates";
 import { RoomSocket, type DecryptedEvent } from "../lib/socket";
+import {
+  applyVote, canvasBinding, galleryLayout, isBoardPatch, isVote, live, memberIdFor, modeForKit, nextNoteSpot, nextSprintPhase, presentableBoards, sessionMode,
+  type BoardOwner, type CanvasBinding, type VoteState
+} from "../lib/sprint";
+import { SprintRoom } from "./sprint/SprintRoom";
 import { Brand } from "./Brand";
 import { StructuredBoard } from "./StructuredBoard";
 import { CanvasOverlay } from "./room/CanvasOverlay";
@@ -63,7 +68,8 @@ export function Room({ roomId }: { roomId: string }) {
   });
   const [name, setName] = useState(() => localStorage.getItem("impeccable-board:name") ?? "");
   const [joined, setJoined] = useState(false);
-  const clientId = useRef(crypto.randomUUID());
+  // One id per person per notebook, kept across reloads: it owns their private board and their vote.
+  const clientId = useRef(memberIdFor(roomId));
   const socketRef = useRef<RoomSocket | undefined>(undefined);
   const apiRef = useRef<any>(null);
   const elementsRef = useRef<any[]>([]);
@@ -85,6 +91,21 @@ export function Room({ roomId }: { roomId: string }) {
   const roleRef = useRef<RoomRole>("viewer");
   roleRef.current = role;
 
+  // Hackathon: everyone's private boards (member id → elements), who owns them, and votes.
+  const boardsRef = useRef<Record<string, any[]>>({});
+  const ownersRef = useRef<Record<string, BoardOwner>>({});
+  const [boardsVersion, setBoardsVersion] = useState(0);
+  const boardsBump = useRef(false);
+  const ownVersions = useRef(new Map<string, string>());
+  const fitWhenFilled = useRef(false);
+  const [votes, setVotes] = useState<VoteState>({});
+  const [floaters, setFloaters] = useState<Array<{ id: string; emoji: string; x: number }>>([]);
+  const binding: CanvasBinding = canvasBinding(sessionMode(session), session?.phase ?? "lobby");
+  const bindingRef = useRef<CanvasBinding>(binding);
+  bindingRef.current = binding;
+  const spotlightRef = useRef<string | undefined>(undefined);
+  spotlightRef.current = session?.spotlight;
+
   const send = useCallback(async (channel: "scene" | "session" | "control" | "presence", payload: unknown) => {
     await socketRef.current?.send(channel, payload);
   }, []);
@@ -100,6 +121,17 @@ export function Room({ roomId }: { roomId: string }) {
     () => Boolean(socketRef.current?.isOpen)
   ), []);
   useEffect(() => () => batcher.dispose(), [batcher]);
+
+  const ownBatcher = useMemo(() => new PatchBatcher<any>(
+    SCENE_INTERVAL_MS,
+    (elements) => {
+      const me = myPresenceRef.current;
+      const message: BoardPatchMessage = { type: "board-patch", owner: clientId.current, name: me?.name ?? "", color: me?.color ?? "", elements };
+      void socketRef.current?.send("scene", message);
+    },
+    () => Boolean(socketRef.current?.isOpen)
+  ), []);
+  useEffect(() => () => ownBatcher.dispose(), [ownBatcher]);
 
   const cursorSender = useMemo(() => new LatestThrottle<{ x: number | null; y: number | null; down: boolean }>(
     CURSOR_INTERVAL_MS,
@@ -124,15 +156,21 @@ export function Room({ roomId }: { roomId: string }) {
     const patch = [...pendingRemote.current.values()];
     pendingRemote.current.clear();
     const api = apiRef.current;
-    const base = api ? api.getSceneElementsIncludingDeleted() : elementsRef.current;
+    // The shared board may be off screen (hackathon brainstorm and discussion): then only keep it up to date.
+    const onScreen = Boolean(api) && bindingRef.current === "main";
+    const base = onScreen ? api.getSceneElementsIncludingDeleted() : elementsRef.current;
     const reconciled = reconcileElements(base, patch);
     for (const element of reconciled) versionsRef.current.set(element.id, `${element.version ?? 0}:${element.versionNonce ?? 0}:${Boolean(element.isDeleted)}`);
     elementsRef.current = reconciled;
     setSceneElements(reconciled);
-    if (api) {
+    if (onScreen) {
       applyingRemote.current = true;
       api.updateScene({ elements: reconciled });
       queueMicrotask(() => { applyingRemote.current = false; });
+      if (fitWhenFilled.current && live(reconciled).length) {
+        fitWhenFilled.current = false;
+        window.setTimeout(() => api.scrollToContent(undefined, { fitToViewport: true, animate: true, viewportZoomFactor: 0.8, maxZoom: 1 }), 50);
+      }
     }
     if (remoteNoticeTimer.current) window.clearTimeout(remoteNoticeTimer.current);
     remoteNoticeTimer.current = window.setTimeout(() => setRemoteNotice(`The board received updates at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`), 650);
@@ -208,10 +246,76 @@ export function Room({ roomId }: { roomId: string }) {
     }, 4000);
   }, [replacePresence, sendEphemeral]);
 
+  /** Re-render whatever lists or shows boards, at most once a frame. */
+  const bumpBoards = useCallback(() => {
+    if (boardsBump.current) return;
+    boardsBump.current = true;
+    requestAnimationFrame(() => { boardsBump.current = false; setBoardsVersion((value) => value + 1); });
+    window.setTimeout(() => { if (boardsBump.current) { boardsBump.current = false; setBoardsVersion((value) => value + 1); } }, 150);
+  }, []);
+
+  /** Puts the board this phase is about on the canvas: your own, everyone's, or the shared one. */
+  const showBinding = useCallback((fit: boolean) => {
+    const api = apiRef.current;
+    if (!api) return;
+    const which = bindingRef.current;
+    let elements: any[];
+    if (which === "own") {
+      elements = boardsRef.current[clientId.current] ?? [];
+      ownVersions.current = new Map(elements.map((element) => [element.id, `${element.version ?? 0}:${element.versionNonce ?? 0}:${Boolean(element.isDeleted)}`]));
+    } else if (which === "gallery") {
+      elements = galleryLayout(boardsRef.current, presentableBoards(boardsRef.current, ownersRef.current), spotlightRef.current).elements;
+    } else {
+      elements = elementsRef.current;
+    }
+    applyingRemote.current = true;
+    sceneSignatureRef.current = "";
+    api.updateScene({ elements, appState: { selectedElementIds: {} } });
+    queueMicrotask(() => { applyingRemote.current = false; });
+    if (fit && which !== "gallery") {
+      if (live(elements).length) api.scrollToContent(undefined, { fitToViewport: true, animate: true, viewportZoomFactor: 0.8, maxZoom: 1 });
+      // The shared board may still be on its way (the host just seeded it): fit it when it lands.
+      else fitWhenFilled.current = which === "main";
+    }
+  }, []);
+
+  const receiveBoardPatch = useCallback((message: BoardPatchMessage) => {
+    const owner = message.owner;
+    ownersRef.current[owner] = { name: String(message.name ?? "").slice(0, 40), color: String(message.color ?? "") };
+    const valid = message.elements.filter((element) => element && typeof element.id === "string");
+    const merged = reconcileElements(boardsRef.current[owner] ?? [], valid);
+    boardsRef.current = { ...boardsRef.current, [owner]: merged };
+    bumpBoards();
+    const which = bindingRef.current;
+    // Your own board, replayed after a reload or edited in another tab.
+    if (which === "own" && owner === clientId.current && apiRef.current) {
+      const current = apiRef.current.getSceneElementsIncludingDeleted();
+      const next = reconcileElements(current, valid);
+      for (const element of next) ownVersions.current.set(element.id, `${element.version ?? 0}:${element.versionNonce ?? 0}:${Boolean(element.isDeleted)}`);
+      applyingRemote.current = true;
+      apiRef.current.updateScene({ elements: next });
+      queueMicrotask(() => { applyingRemote.current = false; });
+    }
+    if (which === "gallery") galleryRefresh.current();
+  }, [bumpBoards]);
+
+  const galleryRefresh = useRef<() => void>(() => undefined);
+  galleryRefresh.current = () => { if (bindingRef.current === "gallery") showBinding(false); };
+
+  /** A reaction someone just sent floats up the screen for everyone. */
+  const float = useCallback((kind: ReactionKind) => {
+    const emoji = reactionKinds.find((item) => item.id === kind)?.emoji;
+    if (!emoji) return;
+    const id = crypto.randomUUID();
+    setFloaters((current) => [...current.slice(-14), { id, emoji, x: 20 + Math.random() * 60 }]);
+    window.setTimeout(() => setFloaters((current) => current.filter((item) => item.id !== id)), 2400);
+  }, []);
+
   const handleEvent = useCallback((event: DecryptedEvent) => {
     if (event.channel === "scene") {
       const message = event.payload as ScenePatch | SceneFileMessage;
       if (message?.type === "scene-file") { void receiveBoardFile(message); return; }
+      if (isBoardPatch(message)) { receiveBoardPatch(message); return; }
       if (message?.type !== "scene-patch" || !Array.isArray(message.elements)) return;
       for (const element of message.elements) {
         if (!element?.id) continue;
@@ -225,6 +329,12 @@ export function Room({ roomId }: { roomId: string }) {
       if (isReactionMessage(event.payload)) {
         const message = event.payload;
         setReactions((current) => applyReaction(current, message));
+        if (message.kind && message.at && Date.now() - message.at < 4000) float(message.kind);
+        return;
+      }
+      if (isVote(event.payload)) {
+        const message = event.payload;
+        setVotes((current) => applyVote(current, message));
         return;
       }
       const message = event.payload as SessionMessage;
@@ -265,7 +375,7 @@ export function Room({ roomId }: { roomId: string }) {
         announce();
       }
     }
-  }, [announce, receiveBoardFile, replacePresence, scheduleRemoteApply]);
+  }, [announce, receiveBoardFile, receiveBoardPatch, float, replacePresence, scheduleRemoteApply]);
 
   useEffect(() => () => { if (remoteNoticeTimer.current) window.clearTimeout(remoteNoticeTimer.current); }, []);
 
@@ -299,13 +409,13 @@ export function Room({ roomId }: { roomId: string }) {
       (nextStatus, nextQueued) => {
         setStatus(nextStatus);
         setQueued(nextQueued);
-        if (nextStatus === "online") batcher.resume();
+        if (nextStatus === "online") { batcher.resume(); ownBatcher.resume(); }
       },
       setRole,
       handleEvent,
       (problem) => {
         // The server dropped an update: send the latest copy of what changed again, quietly.
-        if (problem.kind === "rate-limited") batcher.replayRecent();
+        if (problem.kind === "rate-limited") { batcher.replayRecent(); ownBatcher.replayRecent(); }
         else if (problem.kind === "undecryptable") {
           undecryptable++;
           console.warn(`[room] ${undecryptable} update(s) could not be decrypted with this link and were skipped.`);
@@ -316,7 +426,7 @@ export function Room({ roomId }: { roomId: string }) {
     socketRef.current = socket;
     socket.connect();
     return () => socket.close();
-  }, [roomId, secrets, handleEvent, batcher, rollCall]);
+  }, [roomId, secrets, handleEvent, batcher, ownBatcher, rollCall]);
 
   useEffect(() => {
     localStorage.setItem(`impeccable-board:ideas:${roomId}`, JSON.stringify(ideas));
@@ -359,15 +469,20 @@ export function Room({ roomId }: { roomId: string }) {
     const draft = sessionStorage.getItem(`impeccable-board:draft:${roomId}`);
     if (!draft) return;
     let question = draft;
+    let theme = "";
     let recipe;
     try {
-      const parsed = JSON.parse(draft) as { question?: unknown; recipe?: unknown };
+      const parsed = JSON.parse(draft) as { question?: unknown; theme?: unknown; recipe?: unknown };
       if (typeof parsed.question === "string") question = parsed.question;
+      if (typeof parsed.theme === "string") theme = parsed.theme.trim().slice(0, 240);
       if (parsed.recipe) recipe = parseRecipe(parsed.recipe);
     } catch {
       // Older drafts stored the question as plain text.
     }
-    const initial = createSession(question, recipe);
+    const mode = modeForKit(recipe);
+    const initial: SessionState = { ...createSession(question, recipe), mode, ...(mode === "hackathon" ? { theme: theme || question } : {}) };
+    // A plain notebook has no steps: it opens straight onto the shared board.
+    if (mode === "notebook") initial.phase = "develop";
     setSession(initial);
     void send("control", { type: "session-state", state: initial });
     sessionStorage.removeItem(`impeccable-board:draft:${roomId}`);
@@ -402,14 +517,26 @@ export function Room({ roomId }: { roomId: string }) {
     const signature = elements.map((element) => `${element.id}:${element.version ?? 0}:${element.versionNonce ?? 0}:${Boolean(element.isDeleted)}`).join("|");
     if (signature === sceneSignatureRef.current) return;
     sceneSignatureRef.current = signature;
+    const which = bindingRef.current;
+    if (which === "gallery") return;
+    if (which === "own") {
+      boardsRef.current = { ...boardsRef.current, [clientId.current]: [...elements] };
+      if (myPresenceRef.current) ownersRef.current[clientId.current] = { name: myPresenceRef.current.name, color: myPresenceRef.current.color };
+      bumpBoards();
+      if (applyingRemote.current || roleRef.current === "viewer") return;
+      const patch = changedElements(ownVersions.current, elements);
+      if (patch.length) ownBatcher.add(patch);
+      return;
+    }
     elementsRef.current = [...elements];
     setSceneElements([...elements]);
     if (applyingRemote.current || roleRef.current === "viewer") return;
     const patch = changedElements(versionsRef.current, elements);
     if (patch.length) batcher.add(patch);
-  }, [batcher, shareBoardFile, viewStore]);
+  }, [batcher, bumpBoards, ownBatcher, shareBoardFile, viewStore]);
 
   const onPointerUpdate = useCallback((payload: { pointer: { x: number; y: number }; button: "down" | "up" }) => {
+    if (bindingRef.current !== "main") return;
     cursorSender.push({ x: payload.pointer.x, y: payload.pointer.y, down: payload.button === "down" });
   }, [cursorSender]);
 
@@ -427,8 +554,9 @@ export function Room({ roomId }: { roomId: string }) {
   }
 
   function react(elementId: string, kind: ReactionKind | null) {
-    const message = { type: "reaction" as const, clientId: clientId.current, elementId, kind };
+    const message = { type: "reaction" as const, clientId: clientId.current, elementId, kind, at: Date.now() };
     setReactions((current) => applyReaction(current, message));
+    if (kind) float(kind);
     void send("session", message);
   }
 
@@ -478,10 +606,120 @@ export function Room({ roomId }: { roomId: string }) {
     setIdeas((current) => current.filter((idea) => !selected.some((item) => item.id === idea.id)));
   }
 
+  /* ---------- Hackathon sprint ---------- */
+
+  function goTo(phase: SessionPhase, extra: Partial<SessionState> = {}) {
+    if (!session || roleRef.current !== "facilitator") return;
+    const next: SessionState = { ...session, phase, phaseStartedAt: Date.now(), timerEndsAt: undefined, ...extra };
+    setSession(next);
+    void send("control", { type: "session-state", state: next });
+  }
+
+  function startSprint(minutes: number) {
+    // The timer starts after the theme has been revealed.
+    goTo("brainstorm", minutes ? { timerEndsAt: Date.now() + minutes * 60_000 + 3500 } : {});
+  }
+
+  function advanceSprint() {
+    if (!session) return;
+    const next = nextSprintPhase(session.phase);
+    if (!next) return;
+    if (next === "discuss") {
+      // Everyone's last strokes are on their way; give them a moment before the boards are laid out.
+      goTo("discuss", { spotlight: presentableBoards(boardsRef.current, ownersRef.current)[0] });
+    } else goTo(next);
+  }
+
+  function addOption(title: string) {
+    if (!session) return;
+    updateSession({ ...session, options: [...(session.options ?? []), { id: `option-${crypto.randomUUID()}`, title: title.slice(0, 120) }] });
+  }
+
+  function vote(choice: string | null) {
+    const message = { type: "vote" as const, voter: clientId.current, choice };
+    setVotes((current) => applyVote(current, message));
+    void send("session", message);
+  }
+
+  /** The host picks what to build: that board (or a fresh note for a new idea) becomes the shared board. */
+  async function choose(choice: string) {
+    if (!session) return;
+    if (!live(elementsRef.current).length) {
+      let seed: any[];
+      const option = session.options?.find((item) => item.id === choice);
+      if (option) {
+        await document.fonts.load("20px Excalifont").catch(() => undefined);
+        seed = pairNoteText(convertToExcalidrawElements([noteSkeleton({ id: crypto.randomUUID(), x: 0, y: 0, text: option.title, fill: highlighterColors[0].fill, width: 320, height: 180, fontSize: 28 })] as any, { regenerateIds: false }) as any[]);
+      } else {
+        seed = live(boardsRef.current[choice] ?? []).map((element) => ({ ...element, version: (element.version ?? 1) + 1, versionNonce: Math.floor(Math.random() * 2 ** 31) }));
+      }
+      elementsRef.current = seed;
+      setSceneElements(seed);
+      if (seed.length) batcher.add(seed);
+    }
+    goTo("develop", { winner: choice });
+  }
+
+  async function addIdea(text: string, fill: string) {
+    const spot = nextNoteSpot(boardsRef.current[clientId.current]);
+    const generated = await addToScene([noteSkeleton({ id: crypto.randomUUID(), x: spot.x, y: spot.y, text, fill })], false);
+    const note = generated.find((element) => !element.containerId);
+    if (note) apiRef.current?.scrollToContent([note], { animate: true, fitToViewport: false });
+  }
+
+  function removeIdea(id: string) {
+    const api = apiRef.current;
+    if (!api) return;
+    const textId = `text-${id.slice(5)}`;
+    api.updateScene({
+      elements: api.getSceneElementsIncludingDeleted().map((element: any) => element.id === id || element.id === textId || element.containerId === id
+        ? { ...element, isDeleted: true, version: (element.version ?? 1) + 1, versionNonce: Math.floor(Math.random() * 2 ** 31) }
+        : element)
+    });
+  }
+
+  function focusIdea(id: string) {
+    const api = apiRef.current;
+    const element = api?.getSceneElements().find((item: any) => item.id === id);
+    if (!element) return;
+    api.scrollToContent([element], { animate: true, fitToViewport: false });
+    api.updateScene({ appState: { selectedElementIds: { [id]: true } } });
+  }
+
   function setTool(tool: string) {
     if (tool === "image") apiRef.current?.setActiveTool({ type: "image", insertOnCanvasDirectly: false });
     else apiRef.current?.setActiveTool({ type: tool });
   }
+
+  // A new phase can show a different board: put it on the canvas.
+  const spotlight = session?.spotlight;
+  useEffect(() => {
+    showBinding(binding !== "gallery");
+    if (binding !== "gallery") return;
+    // Bring the board being discussed into view.
+    const timer = window.setTimeout(() => {
+      const api = apiRef.current;
+      if (!api) return;
+      const order = presentableBoards(boardsRef.current, ownersRef.current);
+      const target = spotlight && order.includes(spotlight) ? spotlight : undefined;
+      const { elements } = galleryLayout(boardsRef.current, order, target);
+      const ids = target ? new Set(live(boardsRef.current[target]).map((element) => element.id)) : null;
+      const subset = ids ? elements.filter((element) => ids.has(element.id)) : elements;
+      if (subset.length) api.scrollToContent(subset, { fitToViewport: true, animate: true, viewportZoomFactor: 0.72, maxZoom: 1.1 });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [binding, spotlight, showBinding, joined]);
+
+  // When the brainstorm timer runs out, the host's board moves everyone on to the discussion.
+  const timerEndsAt = session?.timerEndsAt;
+  const phaseNow = session?.phase;
+  useEffect(() => {
+    if (role !== "facilitator" || phaseNow !== "brainstorm" || !timerEndsAt || sessionMode(session) !== "hackathon") return;
+    const timer = window.setTimeout(() => advanceRef.current(), Math.max(0, timerEndsAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [role, phaseNow, timerEndsAt, session]);
+  const advanceRef = useRef(() => undefined as void);
+  advanceRef.current = advanceSprint;
 
   // Ctrl/Cmd+K opens our command menu. Capture it before Excalidraw's own link shortcut.
   useEffect(() => {
@@ -522,6 +760,75 @@ export function Room({ roomId }: { roomId: string }) {
     ...(role === "facilitator" ? [3, 5, 10].map((minutes) => ({ id: `timer-${minutes}`, label: `Start a ${minutes}-minute sprint`, group: "Timer", run: () => updateSession({ ...activeSession, timerEndsAt: Date.now() + minutes * 60_000 }) })) : [])
   ];
 
+  const mode = sessionMode(session);
+  const sprint = mode === "hackathon" || mode === "notebook";
+  const sprintLocked = role === "viewer" || binding === "gallery" || activeSession.phase === "lobby" || activeSession.phase === "closed"
+    || (binding === "own" && activeSession.phase !== "brainstorm");
+  const excalidraw = (
+    <Excalidraw
+      excalidrawAPI={(api) => {
+        apiRef.current = api;
+        // Images or changes that arrived while the canvas was mounting.
+        const files = Object.values(filesRef.current);
+        if (files.length) api.addFiles(files as any);
+        if (pendingRemote.current.size) scheduleRemoteApply();
+        window.setTimeout(() => showBinding(true), 0);
+      }}
+      onChange={onSceneChange}
+      onPointerUpdate={onPointerUpdate}
+      viewModeEnabled={sprint ? sprintLocked : canvasLocked}
+      theme="light"
+      name="Brainstorm"
+      initialData={{ elements: elementsRef.current, files: filesRef.current as any, appState: { viewBackgroundColor: "transparent", currentItemRoughness: 0, currentItemStrokeColor: inkColor, currentItemFontFamily: 5, currentItemRoundness: "round" } as any }}
+      UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false } }}
+    />
+  );
+
+  if (sprint) {
+    return (
+      <>
+        <SprintRoom
+          session={activeSession}
+          role={role}
+          me={clientId.current}
+          people={Object.values(presence)}
+          status={status}
+          binding={binding}
+          store={viewStore}
+          canvas={(
+            <div ref={canvasRef as React.RefObject<HTMLDivElement>} className="canvas-wrap sprint-grid" onPointerLeave={() => cursorSender.push({ x: null, y: null, down: false })}>
+              <div className="canvas-engine">{excalidraw}</div>
+            </div>
+          )}
+          dock={<ToolDock store={viewStore} disabled={sprintLocked} noteColor={noteColor} setNoteColor={setNoteColor} onTool={setTool} onNote={() => placeNote()} templates={templates}
+            onTemplate={(id) => void placeTemplate(id)} onSpark={() => shakeSpark()} onLibrary={() => apiRef.current?.toggleSidebar({ name: "default" })} />}
+          cursors={binding === "main" ? <RemoteCursors store={viewStore} targets={cursorTargets} people={Object.values(presence)} myId={clientId.current} /> : null}
+          boards={boardsRef.current}
+          owners={{ ...ownersRef.current, ...Object.fromEntries(Object.values(presence).map((person) => [person.clientId, { name: person.name, color: person.color }])) }}
+          boardsVersion={boardsVersion}
+          votes={votes}
+          reactions={reactions}
+          floaters={floaters}
+          onStart={startSprint}
+          onAdvance={advanceSprint}
+          onTimer={(timerEndsAt) => updateSession({ ...activeSession, timerEndsAt })}
+          onSpotlight={(owner) => updateSession({ ...activeSession, spotlight: owner })}
+          onVote={vote}
+          onAddOption={addOption}
+          onChoose={(choice) => void choose(choice)}
+          onAddIdea={(text, fill) => void addIdea(text, fill)}
+          onRemoveIdea={removeIdea}
+          onFocusIdea={focusIdea}
+          onReact={react}
+        />
+        {spark && sparkDeck && <div className="sprint-spark"><SparkCard spark={spark} kinds={sparkDeck.kinds} onShuffle={() => shakeSpark()} onClose={() => setSpark(null)}
+          onPin={sprintLocked ? undefined : () => { placeNote(spark.text, "#ffffff"); setSpark(null); }} /></div>}
+        {error && <div className="error-toast" role="alert">{error}<button onClick={() => setError("")} aria-label="Dismiss error"><X size={16} /></button></div>}
+        <p className="sr-only" aria-live="polite">Phase: {activeSession.phase}. Connection: {status}.</p>
+      </>
+    );
+  }
+
   return (
     <main className="room-shell">
       <header className="room-header">
@@ -554,22 +861,7 @@ export function Room({ roomId }: { roomId: string }) {
           onPointerLeave={() => cursorSender.push({ x: null, y: null, down: false })}>
           {activeSession.phase === "private-input" && <div className="canvas-private-veil"><LockKeyhole size={20} /><span>Board paused while everyone thinks solo</span><small>Write your ideas in the notebook on the right →</small></div>}
           <div className="canvas-engine" aria-hidden={structuredOpen}>
-            <Excalidraw
-              excalidrawAPI={(api) => {
-                apiRef.current = api;
-                // Images or changes that arrived while the canvas was mounting.
-                const files = Object.values(filesRef.current);
-                if (files.length) api.addFiles(files as any);
-                if (pendingRemote.current.size) scheduleRemoteApply();
-              }}
-              onChange={onSceneChange}
-              onPointerUpdate={onPointerUpdate}
-              viewModeEnabled={canvasLocked}
-              theme="light"
-              name="Brainstorm"
-              initialData={{ elements: elementsRef.current, files: filesRef.current as any, appState: { viewBackgroundColor: "transparent", currentItemRoughness: 0, currentItemStrokeColor: inkColor, currentItemFontFamily: 5, currentItemRoundness: "round" } as any }}
-              UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false } }}
-            />
+            {excalidraw}
           </div>
           {!structuredOpen && (
             <>

@@ -34,7 +34,7 @@ class KitRulesTest {
         assertEquals("That file is not valid JSON.", assertThrows(KitException.class, () -> KitRules.parse("{oops")).getMessage());
         assertEquals("Only kit schema version 1 is supported.", assertThrows(KitException.class, () -> KitRules.parse("{\"schemaVersion\":2}")).getMessage());
         assertTrue(assertThrows(KitException.class, () -> KitRules.parse("{\"schemaVersion\":1}")).getMessage().contains("phase guidance"));
-        String noName = KitRules.toJson(catalog.getAll().get(0)).replace("\"Group project kickoff\"", "\"  \"");
+        String noName = KitRules.toJson(catalog.getAll().get(0)).replace("\"Hackathon idea sprint\"", "\"  \"");
         assertTrue(assertThrows(KitException.class, () -> KitRules.parse(noName)).getMessage().contains("Kit name"));
     }
 
@@ -42,7 +42,7 @@ class KitRulesTest {
     void dropsUnknownKeysAndCleansTheId() {
         String json = KitRules.toJson(catalog.getAll().get(0))
                 .replace("\"schemaVersion\"", "\"execute\": \"alert(1)\", \"schemaVersion\"")
-                .replace("\"group-project-kickoff\"", "\"My Kit!\"");
+                .replace("\"hackathon-sprint\"", "\"My Kit!\"");
         ProjectKit kit = KitRules.parse(json);
         assertEquals("my-kit-", kit.getId());
         assertFalse(KitRules.toJson(kit).contains("execute"));
@@ -59,8 +59,8 @@ class KitRulesTest {
 
     @Test
     void catalogHandsOutCopies() {
-        ProjectKit first = catalog.find("research-paper").orElseThrow();
+        ProjectKit first = catalog.find("notebook").orElseThrow();
         first.getPhaseGuidance().put("cluster", "changed");
-        assertNotEquals("changed", catalog.find("research-paper").orElseThrow().getPhaseGuidance().get("cluster"));
+        assertNotEquals("changed", catalog.find("notebook").orElseThrow().getPhaseGuidance().get("cluster"));
     }
 }
