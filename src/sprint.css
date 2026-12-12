@@ -208,7 +208,28 @@
 .wrap-card { position: fixed; left: 50%; bottom: 26px; z-index: 30; padding: 14px 50px 14px 22px; display: grid; color: var(--paper); background: var(--ink); border-radius: 6px; box-shadow: 6px 6px 0 var(--hl-green-strong); transform: translateX(-50%); animation: dock-up 800ms var(--rise) both; }
 .wrap-card .word-mask { font-family: var(--display); font-size: 40px; font-weight: 900; text-transform: uppercase; letter-spacing: -.03em; line-height: .9; }
 .wrap-card small { margin-top: 4px; font-size: 12px; color: #a9abc4; }
-.wrap-card button { position: absolute; right: 10px; top: 10px; border: 0; background: none; color: var(--paper); }
+.wrap-card .wrap-close { position: absolute; right: 10px; top: 10px; border: 0; background: none; color: var(--paper); }
+.wrap-exports { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+.wrap-exports button { min-height: 36px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink); background: var(--paper); border: 1.5px solid var(--paper); border-radius: 999px; transition: background 200ms; }
+.wrap-exports button:hover { background: var(--hl-yellow-strong); }
+.wrap-card .wrap-build { margin-top: 12px; justify-self: start; }
+.wrap-reopen-panel { position: fixed; left: 50%; bottom: 26px; z-index: 30; min-height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 6px; font-weight: 750; color: var(--paper); background: var(--ink); border: 0; border-radius: 999px; transform: translateX(-50%); }
+
+/* Votes are on ideas: each card is the idea's sticky note */
+.vote-note { min-height: 96px; padding: 12px; display: flex; align-items: flex-start; gap: 6px; font-family: "Excalifont", "Caveat Variable", cursive; font-size: 19px; line-height: 1.2; color: var(--ink); background: var(--note); border-radius: 10px; overflow-wrap: anywhere; }
+.vote-note--new { border: 1.5px dashed var(--line); color: var(--pen); }
+.vote-empty { margin: 0 0 14px; color: var(--muted); }
+
+/* Host: archived boards while building */
+.archive-dock { position: absolute; right: 16px; top: 16px; z-index: 12; display: grid; justify-items: end; gap: 8px; }
+.archive-toggle { min-height: 36px; padding: 0 12px; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 750; color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: 999px; box-shadow: 3px 3px 0 var(--ink); }
+.archive-toggle b { min-width: 20px; padding: 0 6px; font-size: 11px; color: white; background: var(--ink); border-radius: 999px; }
+.archive-list { width: 280px; max-height: 50vh; margin: 0; padding: 6px; overflow: auto; list-style: none; background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; box-shadow: 4px 4px 0 var(--ink); }
+.archive-list button { width: 100%; padding: 8px 10px; display: grid; gap: 2px; text-align: left; color: var(--ink); background: none; border: 0; border-radius: 6px; }
+.archive-list button:hover { background: var(--hl-yellow); }
+.archive-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.archive-banner { padding: 6px 6px 6px 14px; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: var(--paper); background: var(--ink); border-radius: 999px; box-shadow: 3px 3px 0 var(--hl-yellow-strong); }
+.archive-banner .cta { min-height: 32px; padding: 0 14px; font-size: 13px; }
 
 .sprint-spark { position: fixed; top: 64px; right: 340px; z-index: 30; }
 

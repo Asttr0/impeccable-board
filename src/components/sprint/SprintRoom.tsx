@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Check, Crown, Plus, Timer, X } from "lucide-react";
-import { exportToSvg } from "@excalidraw/excalidraw";
+import { Archive, ArrowLeft, ArrowRight, Check, Crown, Download, FileCode2, FileJson, FileText, Hammer, Image as ImageIcon, Plus, Timer, X } from "lucide-react";
 import type { PresenceState, ReactionKind, RoomRole, SessionPhase, SessionState } from "../../../shared/protocol";
 import { highlighterColors } from "../../lib/notes";
 import { reactionCounts, reactionKinds, type ReactionState } from "../../lib/reactions";
 import {
-  boardIdeas, boardTitle, galleryLayout, leader, live, presentableBoards, sprintPhases, tally,
+  allIdeas, boardIdeas, boardTitle, galleryLayout, leader, presentableBoards, sprintPhases, tally, winnerOwner, winnerTitle,
   type BoardOwner, type CanvasBinding, type GallerySection, type VoteState
 } from "../../lib/sprint";
 import { useView, type ViewStore } from "../room/viewStore";
@@ -39,12 +38,19 @@ export interface SprintRoomProps {
   onRemoveIdea: (id: string) => void;
   onFocusIdea: (id: string) => void;
   onReact: (elementId: string, kind: ReactionKind | null) => void;
+  /** Host only: the past board open read-only, if any. */
+  archiveOwner: string | null;
+  onArchive: (owner: string | null) => void;
+  onReopen: () => void;
+  onExport: (kind: ExportKind) => void;
 }
+
+export type ExportKind = "png" | "svg" | "excalidraw" | "json" | "markdown";
 
 const hostAction: Partial<Record<SessionPhase, string>> = {
   brainstorm: "End brainstorm",
   discuss: "Start voting",
-  develop: "Finish prototype",
+  develop: "Wrap up",
   prototype: "Wrap up"
 };
 
@@ -90,6 +96,7 @@ export function SprintRoom(props: SprintRoomProps) {
           {props.cursors}
           {hackathon && binding === "own" && session.theme && <div className="theme-tag" key={session.theme}><small>Theme</small><b>{session.theme}</b></div>}
           {hackathon && binding === "main" && session.winner && <WinnerTag session={session} boards={props.boards} owners={props.owners} />}
+          {hackathon && isHost && (phase === "develop" || phase === "prototype" || phase === "closed") && <ArchiveDock {...props} order={order} />}
           {binding === "gallery" && <GalleryOverlay store={props.store} boards={props.boards} order={order} owners={props.owners} spotlight={session.spotlight} reactions={props.reactions} isHost={isHost && phase === "discuss"} onPick={props.onSpotlight} />}
           {phase === "discuss" && <DiscussDock {...props} order={order} isHost={isHost} />}
           <div className="floaters" aria-hidden="true">
@@ -100,7 +107,7 @@ export function SprintRoom(props: SprintRoomProps) {
       </div>
 
       {phase === "vote" && <VoteSheet {...props} order={order} isHost={isHost} />}
-      {phase === "closed" && hackathon && <WrapCard session={session} />}
+      {phase === "closed" && hackathon && binding !== "archive" && <WrapPanel {...props} isHost={isHost} />}
       <Curtain session={session} />
     </main>
   );
@@ -144,7 +151,8 @@ function SprintLobby({ session, role, people, status, onStart }: SprintRoomProps
 /* ---------- Header pieces ---------- */
 
 function Stepper({ phase }: { phase: SessionPhase }) {
-  const active = phase === "closed" ? sprintPhases.length : sprintPhases.findIndex((item) => item.id === phase);
+  const current = phase === "prototype" ? "develop" : phase;
+  const active = current === "closed" ? sprintPhases.length : sprintPhases.findIndex((item) => item.id === current);
   return (
     <ol className="stepper" aria-label="Sprint phases">
       {sprintPhases.map((item, index) => (
@@ -295,7 +303,7 @@ function DiscussDock({ session, order, owners, boards, isHost, onSpotlight, reac
   );
 }
 
-/* ---------- Voting ---------- */
+/* ---------- Voting: on ideas, not on boards ---------- */
 
 function VoteSheet({ session, order, owners, boards, votes, me, isHost, role, onVote, onAddOption, onChoose, people }: SprintRoomProps & { order: string[]; isHost: boolean }) {
   const counts = tally(votes);
@@ -305,8 +313,8 @@ function VoteSheet({ session, order, owners, boards, votes, me, isHost, role, on
   const [title, setTitle] = useState("");
   const total = Object.keys(votes).length;
   const choices = [
-    ...order.map((owner) => ({ id: owner, title: boardTitle(boards[owner] ?? []), by: owners[owner]?.name ?? "Someone", owner })),
-    ...(session.options ?? []).map((option) => ({ id: option.id, title: option.title, by: "Together", owner: "" }))
+    ...allIdeas(boards, order).map((idea) => ({ id: idea.id, title: idea.text, by: owners[idea.owner]?.name ?? "Someone", fill: idea.fill, fresh: false })),
+    ...(session.options ?? []).map((option) => ({ id: option.id, title: option.title, by: "New idea · blank board", fill: "#ffffff", fresh: true }))
   ];
   return (
     <div className="vote-backdrop">
@@ -315,12 +323,14 @@ function VoteSheet({ session, order, owners, boards, votes, me, isHost, role, on
           <h2 id="vote-title"><span className="word-mask"><span>Pick</span></span> <span className="word-mask"><span style={{ "--i": 1 } as React.CSSProperties}>one.</span></span></h2>
           <small>{total} / {Math.max(people.length, total)} voted</small>
         </header>
+        {!choices.length && <p className="vote-empty">Nobody added ideas from the sidebar. {isHost ? "Add a new idea to start from a blank board." : "Waiting for the host."}</p>}
         <div className="vote-grid">
           {choices.map((choice, index) => (
             <article key={choice.id} className={`vote-card ${mine === choice.id ? "is-mine" : ""} ${top === choice.id ? "is-top" : ""}`} style={{ "--i": index } as React.CSSProperties}>
               <button className="vote-card__body" disabled={role === "viewer"} onClick={() => onVote(mine === choice.id ? null : choice.id)} aria-pressed={mine === choice.id}>
-                {choice.owner ? <Thumb elements={boards[choice.owner] ?? []} /> : <div className="thumb thumb--new"><Plus size={22} /></div>}
-                <b>{choice.title}</b>
+                <div className={`vote-note ${choice.fresh ? "vote-note--new" : ""}`} style={{ "--note": choice.fill || "#fff3a3" } as React.CSSProperties}>
+                  {choice.fresh && <Plus size={16} aria-hidden="true" />}<span>{choice.title}</span>
+                </div>
                 <small>{choice.by}</small>
                 <span className="vote-card__count" aria-label={`${counts[choice.id] ?? 0} votes`}>
                   {Array.from({ length: counts[choice.id] ?? 0 }, (_, dot) => <i key={dot} />)}
@@ -331,7 +341,7 @@ function VoteSheet({ session, order, owners, boards, votes, me, isHost, role, on
           ))}
           {isHost && (adding ? (
             <form className="vote-card vote-card--add" onSubmit={(event) => { event.preventDefault(); if (title.trim()) { onAddOption(title.trim()); setTitle(""); setAdding(false); } }}>
-              <textarea autoFocus value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="An idea you all agree on" rows={3}
+              <textarea autoFocus value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="An idea you all agree on (starts a blank board)" rows={3}
                 onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } if (event.key === "Escape") setAdding(false); }} />
               <button type="submit" className="cta" disabled={!title.trim()}>Add</button>
             </form>
@@ -349,40 +359,64 @@ function VoteSheet({ session, order, owners, boards, votes, me, isHost, role, on
   );
 }
 
-/** A small picture of a board, drawn by Excalidraw. */
-function Thumb({ elements }: { elements: any[] }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const items = useMemo(() => live(elements), [elements]);
-  useEffect(() => {
-    let cancelled = false;
-    if (!items.length) return;
-    exportToSvg({ elements: items as any, appState: { exportBackground: false, viewBackgroundColor: "transparent" } as any, files: null, exportPadding: 12 })
-      .then((svg: SVGSVGElement) => {
-        if (cancelled || !ref.current) return;
-        svg.removeAttribute("width");
-        svg.removeAttribute("height");
-        ref.current.replaceChildren(svg);
-      })
-      .catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [items]);
-  return <div className="thumb" ref={ref} aria-hidden="true" />;
-}
-
 function WinnerTag({ session, boards, owners }: { session: SessionState; boards: Record<string, any[]>; owners: Record<string, BoardOwner> }) {
-  const option = session.options?.find((item) => item.id === session.winner);
-  const title = option ? option.title : boardTitle(boards[session.winner ?? ""] ?? [], owners[session.winner ?? ""]);
-  return <div className="theme-tag theme-tag--win"><small>{session.phase === "prototype" ? "Prototype" : "Building"}</small><b>{title}</b></div>;
+  return <div className="theme-tag theme-tag--win"><small>{session.phase === "closed" ? "Built" : "Building"}</small><b>{winnerTitle(session, boards, owners)}</b></div>;
 }
 
-function WrapCard({ session }: { session: SessionState }) {
-  const [open, setOpen] = useState(true);
-  if (!open) return null;
+/* ---------- Host: the boards that weren't chosen, kept read-only ---------- */
+
+function ArchiveDock({ order, owners, boards, session, archiveOwner, onArchive }: SprintRoomProps & { order: string[] }) {
+  const [open, setOpen] = useState(false);
+  const builtFrom = winnerOwner(session.winner);
+  if (!order.length) return null;
   return (
-    <div className="wrap-card" role="status">
+    <div className={`archive-dock ${archiveOwner ? "is-viewing" : ""}`}>
+      {archiveOwner ? (
+        <div className="archive-banner" role="status">
+          <Archive size={15} aria-hidden="true" />
+          <span>{owners[archiveOwner]?.name ?? "Someone"}'s brainstorm board · read-only</span>
+          <button className="cta" onClick={() => onArchive(null)}>Back to the shared board</button>
+        </div>
+      ) : (
+        <button className="archive-toggle" onClick={() => setOpen((value) => !value)} aria-expanded={open}><Archive size={15} /> Archived boards <b>{order.length}</b></button>
+      )}
+      {open && !archiveOwner && (
+        <ul className="archive-list" aria-label="Archived boards">
+          {order.map((owner) => (
+            <li key={owner}>
+              <button onClick={() => { onArchive(owner); setOpen(false); }}>
+                <b>{owners[owner]?.name ?? "Someone"}{owner === builtFrom ? " · building on this" : ""}</b>
+                <span>{boardIdeas(boards[owner]).length} ideas · {boardTitle(boards[owner] ?? [])}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/* ---------- Wrap up: exports, and the host can go back to building ---------- */
+
+function WrapPanel({ session, isHost, onExport, onReopen }: SprintRoomProps & { isHost: boolean }) {
+  const [open, setOpen] = useState(true);
+  if (!open) return <button className="wrap-reopen-panel" onClick={() => setOpen(true)}><Download size={15} /> Export</button>;
+  const items: Array<{ kind: ExportKind; label: string; icon: ReactNode }> = [
+    { kind: "png", label: "PNG image", icon: <ImageIcon size={16} /> },
+    { kind: "svg", label: "SVG image", icon: <ImageIcon size={16} /> },
+    { kind: "markdown", label: "Summary (.md)", icon: <FileText size={16} /> },
+    { kind: "excalidraw", label: "Excalidraw file", icon: <FileCode2 size={16} /> },
+    { kind: "json", label: "Full data (JSON)", icon: <FileJson size={16} /> }
+  ];
+  return (
+    <div className="wrap-card" role="region" aria-label="Wrap up">
       <span className="word-mask"><span>Shipped.</span></span>
       <small>{session.decision.question}</small>
-      <button onClick={() => setOpen(false)} aria-label="Close"><X size={16} /></button>
+      <div className="wrap-exports">
+        {items.map((item) => <button key={item.kind} onClick={() => onExport(item.kind)}>{item.icon}{item.label}</button>)}
+      </div>
+      {isHost && <button className="cta wrap-build" onClick={onReopen}><Hammer size={15} /> Back to building</button>}
+      <button className="wrap-close" onClick={() => setOpen(false)} aria-label="Hide"><X size={16} /></button>
     </div>
   );
 }
@@ -393,7 +427,6 @@ const curtainWords: Partial<Record<SessionPhase, string>> = {
   discuss: "Discussion",
   vote: "Voting",
   develop: "Build it",
-  prototype: "Prototype",
   closed: "Done"
 };
 

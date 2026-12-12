@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyVote, boardIdeas, canvasBinding, galleryLayout, leader, memberIdFor, modeForKit, nextNoteSpot, nextSprintPhase, presentableBoards, tally
+  allIdeas, applyVote, boardIdeas, canvasBinding, galleryLayout, ideaChoice, leader, memberIdFor, modeForKit, nextNoteSpot, nextSprintPhase, parseIdeaChoice,
+  presentableBoards, sprintMarkdown, tally, winnerOwner, winnerTitle
 } from "../src/lib/sprint";
 
-const note = (id: string, x: number, y: number, text: string, extra: Record<string, unknown> = {}) => [
-  { id: `note-${id}`, type: "rectangle", x, y, width: 200, height: 130, backgroundColor: "#fff3a3", boundElements: [{ id: `text-${id}`, type: "text" }], ...extra },
+const note = (id: string, x: number, y: number, text: string, extra: Record<string, unknown> = {}, idea = true) => [
+  { id: `note-${id}`, type: "rectangle", x, y, width: 200, height: 130, backgroundColor: "#fff3a3", boundElements: [{ id: `text-${id}`, type: "text" }], ...(idea ? { customData: { sprintIdea: true } } : {}), ...extra },
   { id: `text-${id}`, type: "text", x: x + 10, y: y + 10, width: 180, height: 30, text, containerId: `note-${id}`, ...extra }
 ];
 
@@ -15,7 +16,8 @@ describe("hackathon sprint", () => {
     expect(modeForKit(undefined)).toBe("presentation");
     const seen = [];
     for (let phase: any = "lobby"; phase; phase = nextSprintPhase(phase)) seen.push(phase);
-    expect(seen).toEqual(["lobby", "brainstorm", "discuss", "vote", "develop", "prototype", "closed"]);
+    expect(seen).toEqual(["lobby", "brainstorm", "discuss", "vote", "develop", "closed"]);
+    expect(nextSprintPhase("prototype")).toBe("closed");
   });
 
   it("shows your own board, then everyone's, then the shared one", () => {
@@ -30,6 +32,28 @@ describe("hackathon sprint", () => {
     const board = [...note("b", 300, 0, "Second"), ...note("a", 0, 0, "First"), ...note("c", 0, 200, "Gone", { isDeleted: true })];
     expect(boardIdeas(board).map((idea) => idea.text)).toEqual(["First", "Second"]);
     expect(nextNoteSpot(board)).toEqual({ x: 460, y: 0 });
+  });
+
+  it("only counts notes added from the ideas sidebar as ideas", () => {
+    const board = [...note("a", 0, 0, "Idea"), ...note("b", 300, 0, "Just a note", {}, false)];
+    expect(boardIdeas(board).map((idea) => idea.text)).toEqual(["Idea"]);
+  });
+
+  it("votes on ideas, and builds on the board the winning idea came from", () => {
+    const boards = { ann: [...note("a1", 0, 0, "Compost bins"), ...note("a2", 300, 0, "Leftover map")], bob: note("b1", 0, 0, "Swap shelf") };
+    const owners = { ann: { name: "Ann", color: "" }, bob: { name: "Bob", color: "" } };
+    const ideas = allIdeas(boards, presentableBoards(boards));
+    expect(ideas.map((idea) => idea.text)).toEqual(["Compost bins", "Leftover map", "Swap shelf"]);
+    const choice = ideaChoice("ann", "note-a2");
+    expect(parseIdeaChoice(choice)).toEqual({ owner: "ann", noteId: "note-a2" });
+    expect(winnerOwner(choice)).toBe("ann");
+    expect(winnerOwner("option-123")).toBeNull();
+    expect(winnerTitle({ winner: choice }, boards, owners)).toBe("Leftover map");
+    expect(winnerTitle({ winner: "option-1", options: [{ id: "option-1", title: "Fresh start" }] }, boards, owners)).toBe("Fresh start");
+    const markdown = sprintMarkdown({ decision: { question: "Food waste" } as any, theme: "Greener campus", winner: choice }, ideas, owners, { [choice]: 2 }, "Leftover map", boards.ann);
+    expect(markdown).toContain("**What we built:** Leftover map");
+    expect(markdown).toContain("| Leftover map (chosen) | Ann | 2 |");
+    expect(markdown).toContain("- Compost bins");
   });
 
   it("lays boards side by side without overlapping and fades all but the spotlight", () => {

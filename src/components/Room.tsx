@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Command as CommandIcon, Eye, ListTree, LockKeyhole, NotebookPen, PanelRightClose, PanelRightOpen, ShieldCheck, Signal, UsersRound, Wifi, WifiOff, X } from "lucide-react";
-import { Excalidraw, convertToExcalidrawElements } from "@excalidraw/excalidraw";
+import { Excalidraw, convertToExcalidrawElements, exportToBlob, exportToSvg } from "@excalidraw/excalidraw";
 import type { BoardPatchMessage, PresenceMessage, PresenceState, ReactionKind, RoomRole, SceneFileMessage, SessionPhase, SessionState } from "../../shared/protocol";
 import { downloadDecryptedBytes, uploadEncryptedBytes } from "../lib/attachments";
-import { bytesToDataUrl, dataUrlToBytes, unseenFiles, type BoardFile } from "../lib/boardFiles";
+import { bytesToDataUrl, dataUrlToBytes, filesFor, unseenFiles, type BoardFile } from "../lib/boardFiles";
+import { excalidrawExportDocument, exportBundle, liveElements } from "../lib/exports";
 import { parseRoomSecrets } from "../lib/crypto";
 import { isPresenceMessage, isPresenceState, mustRepickColor, pickColor, pruneSilent } from "../lib/presence";
 import { LatestThrottle, PatchBatcher } from "../lib/sceneSync";
@@ -16,7 +17,8 @@ import { loadSparks, nextSpark, type Spark, type SparkDeck } from "../lib/sparks
 import { fetchTemplate, instantiateTemplate, loadTemplates, type CanvasTemplate, type TemplateId } from "../lib/templates";
 import { RoomSocket, type DecryptedEvent } from "../lib/socket";
 import {
-  applyVote, canvasBinding, galleryLayout, isBoardPatch, isVote, live, memberIdFor, modeForKit, nextNoteSpot, nextSprintPhase, presentableBoards, sessionMode,
+  allIdeas, applyVote, canvasBinding, galleryLayout, IDEA_MARK, isBoardPatch, isVote, live, memberIdFor, modeForKit, nextNoteSpot, nextSprintPhase,
+  presentableBoards, sessionMode, sprintMarkdown, tally, winnerOwner, winnerTitle,
   type BoardOwner, type CanvasBinding, type VoteState
 } from "../lib/sprint";
 import { SprintRoom } from "./sprint/SprintRoom";
@@ -100,9 +102,15 @@ export function Room({ roomId }: { roomId: string }) {
   const fitWhenFilled = useRef(false);
   const [votes, setVotes] = useState<VoteState>({});
   const [floaters, setFloaters] = useState<Array<{ id: string; emoji: string; x: number }>>([]);
-  const binding: CanvasBinding = canvasBinding(sessionMode(session), session?.phase ?? "lobby");
+  // Host only: a past board opened read-only from the archive while the group builds.
+  const [archiveOwner, setArchiveOwner] = useState<string | null>(null);
+  const archiveOpen = Boolean(archiveOwner) && role === "facilitator" && sessionMode(session) === "hackathon"
+    && (session?.phase === "develop" || session?.phase === "prototype" || session?.phase === "closed");
+  const binding: CanvasBinding = archiveOpen ? "archive" : canvasBinding(sessionMode(session), session?.phase ?? "lobby");
   const bindingRef = useRef<CanvasBinding>(binding);
   bindingRef.current = binding;
+  const archiveRef = useRef<string | null>(null);
+  archiveRef.current = archiveOpen ? archiveOwner : null;
   const spotlightRef = useRef<string | undefined>(undefined);
   spotlightRef.current = session?.spotlight;
 
@@ -265,6 +273,8 @@ export function Room({ roomId }: { roomId: string }) {
       ownVersions.current = new Map(elements.map((element) => [element.id, `${element.version ?? 0}:${element.versionNonce ?? 0}:${Boolean(element.isDeleted)}`]));
     } else if (which === "gallery") {
       elements = galleryLayout(boardsRef.current, presentableBoards(boardsRef.current, ownersRef.current), spotlightRef.current).elements;
+    } else if (which === "archive") {
+      elements = live(boardsRef.current[archiveRef.current ?? ""] ?? []).map((element) => ({ ...element, locked: true }));
     } else {
       elements = elementsRef.current;
     }
@@ -273,6 +283,7 @@ export function Room({ roomId }: { roomId: string }) {
     api.updateScene({ elements, appState: { selectedElementIds: {} } });
     queueMicrotask(() => { applyingRemote.current = false; });
     if (fit && which !== "gallery") {
+      if (which === "archive") { if (elements.length) api.scrollToContent(undefined, { fitToViewport: true, animate: true, viewportZoomFactor: 0.8, maxZoom: 1 }); return; }
       if (live(elements).length) api.scrollToContent(undefined, { fitToViewport: true, animate: true, viewportZoomFactor: 0.8, maxZoom: 1 });
       // The shared board may still be on its way (the host just seeded it): fit it when it lands.
       else fitWhenFilled.current = which === "main";
@@ -518,7 +529,7 @@ export function Room({ roomId }: { roomId: string }) {
     if (signature === sceneSignatureRef.current) return;
     sceneSignatureRef.current = signature;
     const which = bindingRef.current;
-    if (which === "gallery") return;
+    if (which === "gallery" || which === "archive") return;
     if (which === "own") {
       boardsRef.current = { ...boardsRef.current, [clientId.current]: [...elements] };
       if (myPresenceRef.current) ownersRef.current[clientId.current] = { name: myPresenceRef.current.name, color: myPresenceRef.current.color };
@@ -566,7 +577,9 @@ export function Room({ roomId }: { roomId: string }) {
     if (!api) return [];
     // Labels are wrapped using measured text width, so the handwriting font must be loaded first.
     await document.fonts.load("20px Excalifont").catch(() => undefined);
-    const generated = pairNoteText(convertToExcalidrawElements(skeletons as any, { regenerateIds: false }) as any[]);
+    const marks = new Map(skeletons.filter((item) => item?.customData).map((item) => [item.id, item.customData]));
+    const generated = pairNoteText(convertToExcalidrawElements(skeletons as any, { regenerateIds: false }) as any[])
+      .map((element) => marks.has(element.id) ? { ...element, customData: { ...(element.customData ?? {}), ...marks.get(element.id) } } : element);
     const existing = api.getSceneElementsIncludingDeleted();
     api.updateScene({
       elements: [...existing, ...generated],
@@ -641,18 +654,15 @@ export function Room({ roomId }: { roomId: string }) {
     void send("session", message);
   }
 
-  /** The host picks what to build: that board (or a fresh note for a new idea) becomes the shared board. */
-  async function choose(choice: string) {
+  /**
+   * The host picks the idea to build. The board that idea is on becomes the shared board;
+   * a new idea agreed in the vote starts on a blank board. The other boards stay in the archive.
+   */
+  function choose(choice: string) {
     if (!session) return;
-    if (!live(elementsRef.current).length) {
-      let seed: any[];
-      const option = session.options?.find((item) => item.id === choice);
-      if (option) {
-        await document.fonts.load("20px Excalifont").catch(() => undefined);
-        seed = pairNoteText(convertToExcalidrawElements([noteSkeleton({ id: crypto.randomUUID(), x: 0, y: 0, text: option.title, fill: highlighterColors[0].fill, width: 320, height: 180, fontSize: 28 })] as any, { regenerateIds: false }) as any[]);
-      } else {
-        seed = live(boardsRef.current[choice] ?? []).map((element) => ({ ...element, version: (element.version ?? 1) + 1, versionNonce: Math.floor(Math.random() * 2 ** 31) }));
-      }
+    const owner = winnerOwner(choice);
+    if (!live(elementsRef.current).length && owner) {
+      const seed = live(boardsRef.current[owner] ?? []).map((element) => ({ ...element, locked: false, version: (element.version ?? 1) + 1, versionNonce: Math.floor(Math.random() * 2 ** 31) }));
       elementsRef.current = seed;
       setSceneElements(seed);
       if (seed.length) batcher.add(seed);
@@ -660,9 +670,40 @@ export function Room({ roomId }: { roomId: string }) {
     goTo("develop", { winner: choice });
   }
 
+  /** Download the shared board, or a write-up of the whole sprint. */
+  async function exportSprint(kind: "png" | "svg" | "excalidraw" | "json" | "markdown") {
+    if (!session) return;
+    const api = apiRef.current;
+    const elements = liveElements(elementsRef.current);
+    const files = filesFor(elements, api?.getFiles?.() ?? filesRef.current);
+    const slug = (session.decision.question || "hackathon").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "hackathon";
+    const save = (name: string, blob: Blob) => {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    try {
+      const appState = { exportWithDarkMode: false, exportBackground: true, viewBackgroundColor: "#fffdf7" } as any;
+      if (kind === "png") save(`${slug}.png`, await exportToBlob({ elements: elements as any, appState, files: files as any, mimeType: "image/png", exportPadding: 32 }));
+      else if (kind === "svg") save(`${slug}.svg`, new Blob([(await exportToSvg({ elements: elements as any, appState, files: files as any, exportPadding: 32 })).outerHTML], { type: "image/svg+xml" }));
+      else if (kind === "excalidraw") save(`${slug}.excalidraw`, new Blob([JSON.stringify(excalidrawExportDocument(session, elements, location.origin, files), null, 2)], { type: "application/json" }));
+      else if (kind === "json") save(`${slug}.json`, new Blob([JSON.stringify({ ...exportBundle(roomId, session, elements), boards: boardsRef.current, votes: tally(votes) }, null, 2)], { type: "application/json" }));
+      else {
+        const order = presentableBoards(boardsRef.current, ownersRef.current);
+        const owners = { ...ownersRef.current, ...Object.fromEntries(Object.values(presenceRef.current).map((person) => [person.clientId, { name: person.name, color: person.color }])) };
+        save(`${slug}.md`, new Blob([sprintMarkdown(session, allIdeas(boardsRef.current, order), owners, tally(votes), winnerTitle(session, boardsRef.current, owners), elements)], { type: "text/markdown" }));
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? `The export failed: ${cause.message}` : "The export failed.");
+    }
+  }
+
   async function addIdea(text: string, fill: string) {
     const spot = nextNoteSpot(boardsRef.current[clientId.current]);
-    const generated = await addToScene([noteSkeleton({ id: crypto.randomUUID(), x: spot.x, y: spot.y, text, fill })], false);
+    const generated = await addToScene([{ ...noteSkeleton({ id: crypto.randomUUID(), x: spot.x, y: spot.y, text, fill }), customData: IDEA_MARK }], false);
     const note = generated.find((element) => !element.containerId);
     if (note) apiRef.current?.scrollToContent([note], { animate: true, fitToViewport: false });
   }
@@ -708,7 +749,7 @@ export function Room({ roomId }: { roomId: string }) {
       if (subset.length) api.scrollToContent(subset, { fitToViewport: true, animate: true, viewportZoomFactor: 0.72, maxZoom: 1.1 });
     }, 60);
     return () => window.clearTimeout(timer);
-  }, [binding, spotlight, showBinding, joined]);
+  }, [binding, spotlight, showBinding, joined, archiveOwner]);
 
   // When the brainstorm timer runs out, the host's board moves everyone on to the discussion.
   const timerEndsAt = session?.timerEndsAt;
@@ -773,7 +814,7 @@ export function Room({ roomId }: { roomId: string }) {
 
   const mode = sessionMode(session);
   const sprint = mode === "hackathon" || mode === "notebook";
-  const sprintLocked = role === "viewer" || binding === "gallery" || activeSession.phase === "lobby" || activeSession.phase === "closed"
+  const sprintLocked = role === "viewer" || binding === "gallery" || binding === "archive" || activeSession.phase === "lobby" || activeSession.phase === "closed"
     || (binding === "own" && activeSession.phase !== "brainstorm");
   const excalidraw = (
     <Excalidraw
@@ -826,7 +867,11 @@ export function Room({ roomId }: { roomId: string }) {
           onSpotlight={(owner) => updateSession({ ...activeSession, spotlight: owner })}
           onVote={vote}
           onAddOption={addOption}
-          onChoose={(choice) => void choose(choice)}
+          onChoose={choose}
+          archiveOwner={archiveOpen ? archiveOwner : null}
+          onArchive={setArchiveOwner}
+          onReopen={() => { setArchiveOwner(null); goTo("develop"); }}
+          onExport={(kind) => void exportSprint(kind)}
           onAddIdea={(text, fill) => void addIdea(text, fill)}
           onRemoveIdea={removeIdea}
           onFocusIdea={focusIdea}
