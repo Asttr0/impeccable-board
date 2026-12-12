@@ -6,6 +6,7 @@ import jakarta.servlet.annotation.WebFilter;
 import jakarta.servlet.http.HttpFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponseWrapper;
 
 import java.io.IOException;
 import java.util.Map;
@@ -27,6 +28,42 @@ public class SecurityHeadersFilter extends HttpFilter {
     protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws IOException, ServletException {
         HEADERS.forEach(response::setHeader);
-        chain.doFilter(request, response);
+        if (!isAsset(request)) {
+            chain.doFilter(request, response);
+            return;
+        }
+        // Scripts and styles keep fixed names between releases, so browsers must check for a
+        // newer copy every time (a cheap 304 when nothing changed) instead of trusting a week-old one.
+        response.setHeader("Cache-Control", "no-cache");
+        chain.doFilter(request, new HttpServletResponseWrapper(response) {
+            @Override
+            public void setHeader(String name, String value) {
+                if (!overridesCaching(name)) super.setHeader(name, value);
+            }
+
+            @Override
+            public void addHeader(String name, String value) {
+                if (!overridesCaching(name)) super.addHeader(name, value);
+            }
+
+            @Override
+            public void setDateHeader(String name, long date) {
+                if (!overridesCaching(name)) super.setDateHeader(name, date);
+            }
+
+            @Override
+            public void addDateHeader(String name, long date) {
+                if (!overridesCaching(name)) super.addDateHeader(name, date);
+            }
+        });
+    }
+
+    static boolean isAsset(HttpServletRequest request) {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        return path.startsWith("/assets/") || path.startsWith("/jakarta.faces.resource/");
+    }
+
+    static boolean overridesCaching(String header) {
+        return "Cache-Control".equalsIgnoreCase(header) || "Expires".equalsIgnoreCase(header);
     }
 }
