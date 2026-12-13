@@ -21,6 +21,7 @@ import {
   presentableBoards, sessionMode, sprintMarkdown, tally, winnerOwner, winnerTitle,
   type BoardOwner, type CanvasBinding, type VoteState
 } from "../lib/sprint";
+import { Plasma } from "./sprint/Plasma";
 import { SprintRoom } from "./sprint/SprintRoom";
 import { Brand } from "./Brand";
 import { StructuredBoard } from "./StructuredBoard";
@@ -965,15 +966,14 @@ function LobbyGate({ name, setName, join, status, error, title, mode }: {
 }) {
   const words = (title || "Join in").split(/\s+/).filter(Boolean);
   return (
-    <main className="join-stage">
-      <p className="mono-eyebrow"><span>{mode}</span><span>End-to-end encrypted</span></p>
-      <h1 className="join-title" aria-label={title || "Join in"}>
+    <main className="join-stage plasma-stage">
+      <Plasma />
+      <h1 className="stage-title" aria-label={title || "Join in"}>
         {words.map((word, index) => <span className="word-mask" key={`${word}-${index}`}><span style={{ "--i": index } as React.CSSProperties}>{word}</span></span>)}
       </h1>
-      <form className="join-pad" onSubmit={join}>
-        <label htmlFor="display-name">Your name</label>
-        <input id="display-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="What should the team call you?" maxLength={40} autoFocus autoComplete="nickname" />
-        <button className="cta" disabled={status !== "online"}>{status === "online" ? "Join" : "Opening…"} <ArrowRight size={17} /></button>
+      <form className="join-pad glass" onSubmit={join} aria-label={mode}>
+        <input id="display-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" aria-label="Your name" maxLength={40} autoFocus autoComplete="nickname" />
+        <button className="glint" disabled={status !== "online"}>{status === "online" ? "Join" : "Opening…"}<span className="glint__disc" aria-hidden="true"><ArrowRight size={17} /></span></button>
       </form>
       {error && <p className="form-error" role="alert">{error}</p>}
     </main>

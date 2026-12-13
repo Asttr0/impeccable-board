@@ -14,6 +14,8 @@
   <ui:define name="title">Notebook — Impeccable Board</ui:define>
   <ui:define name="head">
     <ui:fragment rendered="#{notebook.found}">
+      <!-- Transition screens: plasma background and glint buttons (src/stage.css). -->
+      <link rel="stylesheet" href="#{request.contextPath}/assets/plasma.css?v=#{build.stamp}"/>
       <link rel="stylesheet" href="#{request.contextPath}/assets/room.css?v=#{build.stamp}"/>
     </ui:fragment>
   </ui:define>

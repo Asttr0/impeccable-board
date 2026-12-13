@@ -6,10 +6,12 @@
                 xmlns:nb="jakarta.faces.composite/nb">
   <ui:define name="title">Ready — Impeccable Board</ui:define>
   <ui:define name="head">
+    <link rel="stylesheet" href="#{request.contextPath}/assets/plasma.css"/>
     <h:outputStylesheet library="css" name="ready.css"/>
   </ui:define>
   <ui:define name="body">
-    <main class="paper-page ready-page">
+    <main class="ready-page plasma-stage">
+      <canvas class="plasma" data-plasma="true" aria-hidden="true"></canvas>
       <ui:include src="/WEB-INF/templates/nav.xhtml"/>
       <ui:fragment rendered="#{ready.available}">
         <!--
@@ -23,25 +25,23 @@
                  data-cap-editor="#{ready.capabilities.editor}"
                  data-cap-viewer="#{ready.capabilities.viewer}"
                  data-kit="#{ready.kitJson}">
-          <p class="ready-eyebrow"><span>#{empty ready.kitName ? 'Session' : ready.kitName}</span><span>Kept until #{ready.expiresOn}</span></p>
-          <h1 class="ready-title"><span class="ready-mask"><span>Invite</span></span> <span class="ready-mask"><span style="--i:1">the team.</span></span></h1>
+          <h1 class="stage-title ready-title"><span class="ready-mask"><span>Invite</span></span> <span class="ready-mask"><span style="--i:1">the team.</span></span></h1>
           <div class="ready-links">
-            <div class="ready-link">
+            <div class="ready-link glass">
               <i><nb:icon name="shield-check" size="18"/></i><div><strong>Host</strong><span>Runs the session. Keep it.</span></div>
               <button type="button" data-copy="facilitator"><nb:icon name="copy" size="15"/><span>Copy</span></button>
             </div>
-            <div class="ready-link ready-link--main">
+            <div class="ready-link glass ready-link--main">
               <i><nb:icon name="users-round" size="18"/></i><div><strong>Teammates</strong><span>Send this one to the group.</span></div>
               <button type="button" data-copy="editor"><nb:icon name="copy" size="15"/><span>Copy</span></button>
             </div>
-            <div class="ready-link">
+            <div class="ready-link glass">
               <i><nb:icon name="eye" size="18"/></i><div><strong>Viewer</strong><span>Can watch, can't touch.</span></div>
               <button type="button" data-copy="viewer"><nb:icon name="copy" size="15"/><span>Copy</span></button>
             </div>
           </div>
           <div class="ready-foot">
-            <p><nb:icon name="lock-keyhole" size="14"/> Shown once. The key never leaves your browser.</p>
-            <a class="ready-cta" href="#" data-open="true">Open the session <nb:icon name="arrow-right" size="17"/></a>
+            <a class="glint ready-cta" href="#" data-open="true">Open the session<span class="glint__disc" aria-hidden="true"><nb:icon name="arrow-right" size="17"/></span></a>
           </div>
           <p class="no-js form-error">Turn on JavaScript to create the session's secret key.</p>
         </section>
@@ -58,5 +58,6 @@
   </ui:define>
   <ui:define name="scripts">
     <h:outputScript library="js" name="ready.js" target="body"/>
+    <script type="module" src="#{request.contextPath}/assets/plasma.js"></script>
   </ui:define>
 </ui:composition>

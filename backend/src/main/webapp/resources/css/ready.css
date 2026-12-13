@@ -1,34 +1,36 @@
-/* "Invite the team": the share links, in the landing page's style. */
-.ready-page { padding: 0 0 60px; display: block; }
-.ready-sheet { --display: "Public Sans Variable", system-ui, sans-serif; --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace; --rise: cubic-bezier(.2, .9, .1, 1);
-  width: min(720px, calc(100% - 40px)); margin: 6vh auto 0; color: var(--ink); }
-.ready-eyebrow { margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 6px 16px; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-.ready-eyebrow span::before { content: "/ "; color: var(--pen); }
-.ready-title { margin: 0 0 34px; font-family: var(--display); font-size: clamp(54px, 9vw, 112px); font-weight: 900; line-height: .84; letter-spacing: -.04em; text-transform: uppercase; }
+/* "Invite the team": the share links, centred on the plasma (assets/plasma.css). */
+.ready-page { min-height: 100vh; padding: 0 0 60px; display: flex; flex-direction: column; }
+.ready-page .landing__nav { position: relative; z-index: 2; width: 100%; color: #fff; }
+.ready-page .nav-link { color: rgba(255, 255, 255, .72); }
+.ready-page .nav-link:hover { color: #fff; }
+.ready-page .ink-pill { color: #fff; border-color: rgba(255, 255, 255, .6); }
+.ready-sheet { --rise: cubic-bezier(.2, .9, .1, 1);
+  width: min(640px, calc(100% - 40px)); margin: auto; padding: 4vh 0; display: flex; flex-direction: column; align-items: center; gap: 34px; }
+.ready-title { font-size: clamp(48px, 7.6vw, 104px); }
 .ready-mask { display: inline-block; overflow: hidden; padding: .06em .02em 0; margin-bottom: -.06em; vertical-align: top; }
 .ready-mask > span { display: inline-block; animation: ready-rise 1s var(--rise) calc(.1s + var(--i, 0) * 90ms) both; }
-.ready-mask + .ready-mask > span { color: var(--pen); }
-.ready-links { display: grid; gap: 12px; }
-.ready-link { min-height: 72px; padding: 12px 12px 12px 14px; display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 14px; background: var(--paper); border: 2px solid var(--ink); border-radius: 4px; box-shadow: 4px 4px 0 var(--ink); animation: ready-in 700ms var(--rise) both; }
+.ready-links { width: 100%; display: grid; gap: 12px; }
+.ready-link { min-height: 72px; padding: 12px 12px 12px 14px; display: grid; grid-template-columns: 42px 1fr auto; align-items: center; gap: 14px; border-radius: 20px; animation: ready-in 700ms var(--rise) both; transition: transform 300ms var(--rise), border-color 300ms; }
+.ready-link:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, .3); }
 .ready-link:nth-child(1) { animation-delay: .35s; } .ready-link:nth-child(2) { animation-delay: .45s; } .ready-link:nth-child(3) { animation-delay: .55s; }
-.ready-link--main { background: var(--hl-yellow); box-shadow: 4px 4px 0 var(--pen); }
-.ready-link i { width: 40px; height: 40px; display: grid; place-items: center; color: var(--paper); background: var(--ink); border-radius: 50%; }
-.ready-link div { display: flex; flex-direction: column; gap: 2px; }
+.ready-link i { width: 42px; height: 42px; display: grid; place-items: center; color: #fff; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); border-radius: 50%; }
+.ready-link--main { background: rgba(255, 255, 255, .92); color: #14162a; border-color: #fff; }
+.ready-link--main i { color: #fff; background: radial-gradient(circle at 35% 30%, #f0684d, #c3341d 70%); border: 0; }
+.ready-link div { display: flex; flex-direction: column; gap: 2px; text-align: left; }
 .ready-link strong { font-size: 16px; font-weight: 850; }
-.ready-link div span { font-size: 13px; color: var(--ink-soft); }
-.ready-link button { min-height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 7px; color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: 999px; font-size: 13px; font-weight: 750; transition: color 300ms var(--ease), background 300ms var(--ease); }
-.ready-link button:hover { color: var(--paper); background: var(--ink); }
-.ready-foot { margin-top: 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; animation: ready-in 700ms var(--rise) .7s both; }
-.ready-foot p { margin: 0; display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.ready-foot p svg { color: var(--pen); }
-.ready-cta { min-height: 50px; padding: 0 24px; display: inline-flex; align-items: center; gap: 8px; color: white; text-decoration: none; font-size: 16px; font-weight: 750; border: 2px solid var(--ink); border-radius: 999px; background: linear-gradient(var(--ink), var(--ink)) no-repeat left center / 0% 100%, var(--pen); transition: background-size 520ms var(--ease); }
-.ready-cta:hover, .ready-cta:focus-visible { background-size: 100% 100%, auto; }
+.ready-link div span { font-size: 13px; opacity: .72; }
+.ready-link button { min-height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 999px; font-size: 13px; font-weight: 750; transition: color 300ms, background 300ms; }
+.ready-link button:hover { color: #14162a; background: #fff; border-color: #fff; }
+.ready-link--main button:hover { color: #fff; background: #14162a; border-color: #14162a; }
+.ready-foot { animation: ready-in 700ms var(--rise) .7s both; }
+.ready-cta { min-height: 60px; padding-left: 30px; font-size: 18px; }
+.ready-cta .glint__disc { width: 44px; height: 44px; }
+.ready-sheet .no-js { color: #ffd3c8; }
 @keyframes ready-rise { from { transform: translateY(108%); } }
 @keyframes ready-in { from { opacity: 0; transform: translateY(18px); } }
 @media (max-width: 560px) {
   .ready-link { grid-template-columns: 1fr auto; }
   .ready-link i { display: none; }
-  .ready-cta { width: 100%; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ready-mask > span, .ready-link, .ready-foot { animation: none; }

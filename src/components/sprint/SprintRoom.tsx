@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Archive, ArrowLeft, ArrowRight, Check, Crown, Download, FileCode2, FileJson, FileText, Hammer, Image as ImageIcon, Plus, Timer, X } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight, Check, Crown, Download, EyeOff, FileCode2, FileJson, FileText, Hammer, Image as ImageIcon, Lightbulb, LockKeyhole, MessagesSquare, Plus, Sparkles, Timer, Vote, X, type LucideIcon } from "lucide-react";
 import type { PresenceState, ReactionKind, RoomRole, SessionPhase, SessionState } from "../../../shared/protocol";
 import { highlighterColors } from "../../lib/notes";
 import { reactionCounts, reactionKinds, type ReactionState } from "../../lib/reactions";
@@ -8,6 +8,7 @@ import {
   type BoardOwner, type CanvasBinding, type GallerySection, type VoteState
 } from "../../lib/sprint";
 import { useView, type ViewStore } from "../room/viewStore";
+import { Plasma } from "./Plasma";
 
 export interface SprintRoomProps {
   session: SessionState;
@@ -74,16 +75,16 @@ export function SprintRoom(props: SprintRoomProps) {
   return (
     <main className={`sprint-shell is-${phase}`}>
       <header className="sprint-bar">
-        <span className="sprint-bar__mark" aria-hidden="true">✦</span>
+        <span className="sprint-bar__mark" aria-hidden="true"><Sparkles size={16} /></span>
         <strong className="sprint-bar__name" title={session.decision.question}>{session.decision.question}</strong>
         {hackathon && <Stepper phase={phase} />}
         <div className="sprint-bar__end">
           {hackathon && (phase === "brainstorm" || phase === "develop" || phase === "prototype") && <Countdown endsAt={session.timerEndsAt} canControl={isHost} onSet={props.onTimer} />}
           <Faces people={props.people} status={props.status} />
           {action && (
-            <button className="ink-pill sprint-cta" onClick={props.onAdvance}>
-              <span className="ink-pill__label">{action}</span>
-              <span className="ink-pill__disc" aria-hidden="true"><ArrowRight size={15} /></span>
+            <button className="glint glint--ink glint--small sprint-cta" onClick={props.onAdvance}>
+              <span className="sprint-cta__label">{action}</span>
+              <span className="glint__disc" aria-hidden="true"><ArrowRight size={15} /></span>
             </button>
           )}
         </div>
@@ -94,7 +95,7 @@ export function SprintRoom(props: SprintRoomProps) {
           {props.canvas}
           {binding !== "gallery" && phase !== "closed" && props.dock}
           {props.cursors}
-          {hackathon && binding === "own" && session.theme && <div className="theme-tag" key={session.theme}><small>Theme</small><b>{session.theme}</b></div>}
+          {hackathon && binding === "own" && session.theme && <div className="theme-tag" key={session.theme}><Sparkles size={15} aria-hidden="true" /><b>{session.theme}</b></div>}
           {hackathon && binding === "main" && session.winner && <WinnerTag session={session} boards={props.boards} owners={props.owners} />}
           {hackathon && isHost && (phase === "develop" || phase === "prototype" || phase === "closed") && <ArchiveDock {...props} order={order} />}
           {binding === "gallery" && <GalleryOverlay store={props.store} boards={props.boards} order={order} owners={props.owners} spotlight={session.spotlight} reactions={props.reactions} isHost={isHost && phase === "discuss"} onPick={props.onSpotlight} />}
@@ -120,26 +121,26 @@ function SprintLobby({ session, role, people, status, onStart }: SprintRoomProps
   const [minutes, setMinutes] = useState(10);
   const words = session.decision.question.split(/\s+/).filter(Boolean);
   return (
-    <section className="lobby-stage">
-      <p className="mono-eyebrow"><span>Hackathon idea sprint</span></p>
-      <h1 className="lobby-title" aria-label={session.decision.question}>
+    <section className="lobby-stage plasma-stage">
+      <Plasma />
+      <h1 className="stage-title" aria-label={session.decision.question}>
         {words.map((word, index) => <span className="word-mask" key={`${word}-${index}`}><span style={{ "--i": index } as React.CSSProperties}>{word}</span></span>)}
       </h1>
-      <div className="lobby-seal"><span>Theme sealed</span></div>
+      <div className="lobby-seal"><LockKeyhole size={14} aria-hidden="true" /><span>Theme sealed</span></div>
       <ul className="lobby-people" aria-label="Who's here">
         {people.map((person) => (
-          <li key={person.clientId} style={{ "--avatar": person.color } as React.CSSProperties}><i>{initials(person.name)}</i><span>{person.name}</span></li>
+          <li key={person.clientId} className="glass" style={{ "--avatar": person.color } as React.CSSProperties}><i>{initials(person.name)}</i><span>{person.name}</span></li>
         ))}
       </ul>
       {isHost ? (
         <div className="lobby-start">
-          <div className="timer-pick" role="radiogroup" aria-label="Brainstorm timer">
+          <div className="timer-pick glass" role="radiogroup" aria-label="Brainstorm timer">
             <Timer size={15} aria-hidden="true" />
             {[0, 5, 10, 15, 20].map((value) => (
               <button key={value} role="radio" aria-checked={minutes === value} className={minutes === value ? "is-on" : ""} onClick={() => setMinutes(value)}>{value ? `${value}m` : "Off"}</button>
             ))}
           </div>
-          <button className="cta sprint-go" onClick={() => onStart(minutes)} disabled={status !== "online"}>Reveal the theme <ArrowRight size={17} /></button>
+          <button className="glint sprint-go" onClick={() => onStart(minutes)} disabled={status !== "online"}>Reveal the theme<span className="glint__disc" aria-hidden="true"><ArrowRight size={17} /></span></button>
         </div>
       ) : (
         <p className="lobby-wait"><span /><span /><span /> Waiting for the host</p>
@@ -150,16 +151,21 @@ function SprintLobby({ session, role, people, status, onStart }: SprintRoomProps
 
 /* ---------- Header pieces ---------- */
 
+const stepIcons: Partial<Record<SessionPhase, LucideIcon>> = { brainstorm: Lightbulb, discuss: MessagesSquare, vote: Vote, develop: Hammer };
+
 function Stepper({ phase }: { phase: SessionPhase }) {
   const current = phase === "prototype" ? "develop" : phase;
   const active = current === "closed" ? sprintPhases.length : sprintPhases.findIndex((item) => item.id === current);
   return (
     <ol className="stepper" aria-label="Sprint phases">
-      {sprintPhases.map((item, index) => (
-        <li key={item.id} className={index === active ? "is-active" : index < active ? "is-done" : ""} aria-current={index === active ? "step" : undefined}>
-          <span>{index < active ? <Check size={11} strokeWidth={3} /> : `0${index + 1}`}</span><b>{item.label}</b>
-        </li>
-      ))}
+      {sprintPhases.map((item, index) => {
+        const Icon = index < active ? Check : stepIcons[item.id] ?? Sparkles;
+        return (
+          <li key={item.id} className={index === active ? "is-active" : index < active ? "is-done" : ""} aria-current={index === active ? "step" : undefined} title={item.label}>
+            <span><Icon size={15} strokeWidth={index < active ? 3 : 2.2} aria-hidden="true" /></span><b>{item.label}</b>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -220,7 +226,7 @@ function IdeaSide({ boards, me, onAddIdea, onRemoveIdea, onFocusIdea, role, sess
   }
   return (
     <aside className="idea-side" aria-label="Your ideas">
-      <header><h2>Your ideas</h2><span>{ideas.length}</span></header>
+      <header><i aria-hidden="true"><Lightbulb size={18} /></i><h2>Your ideas</h2><span key={ideas.length}>{ideas.length}</span></header>
       {!locked && (
         <form className="idea-pad" style={{ "--note": fill } as React.CSSProperties} onSubmit={(event) => { event.preventDefault(); add(); }}>
           <textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="New idea" maxLength={200} rows={2}
@@ -236,7 +242,7 @@ function IdeaSide({ boards, me, onAddIdea, onRemoveIdea, onFocusIdea, role, sess
           </li>
         ))}
       </ol>
-      <p className="idea-side__lock">Only you see this board</p>
+      <p className="idea-side__lock"><EyeOff size={15} aria-hidden="true" />Only you see this board</p>
     </aside>
   );
 }
@@ -360,7 +366,7 @@ function VoteSheet({ session, order, owners, boards, votes, me, isHost, role, on
 }
 
 function WinnerTag({ session, boards, owners }: { session: SessionState; boards: Record<string, any[]>; owners: Record<string, BoardOwner> }) {
-  return <div className="theme-tag theme-tag--win"><small>{session.phase === "closed" ? "Built" : "Building"}</small><b>{winnerTitle(session, boards, owners)}</b></div>;
+  return <div className="theme-tag theme-tag--win" title={session.phase === "closed" ? "Built" : "Building"}><Hammer size={15} aria-hidden="true" /><b>{winnerTitle(session, boards, owners)}</b></div>;
 }
 
 /* ---------- Host: the boards that weren't chosen, kept read-only ---------- */
@@ -450,9 +456,10 @@ export function Curtain({ session }: { session: SessionState }) {
   const theme = shown.phase === "brainstorm";
   const text = theme ? (session.theme ?? session.decision.question) : curtainWords[shown.phase] ?? "";
   return (
-    <div className={`curtain ${theme ? "curtain--theme" : ""}`} key={shown.key} onClick={() => setShown(null)} role="status" aria-live="polite">
-      {theme && <p className="mono-eyebrow curtain__eyebrow"><span>Theme</span></p>}
-      <h2 className="curtain__text">
+    <div className={`curtain plasma-stage ${theme ? "curtain--theme" : ""}`} key={shown.key} onClick={() => setShown(null)} role="status" aria-live="polite">
+      <Plasma />
+      {theme && <p className="stage-sub curtain__kicker">Theme</p>}
+      <h2 className="stage-title curtain__text">
         {text.split(/\s+/).filter(Boolean).map((word, index) => <span className="word-mask" key={`${word}-${index}`}><span style={{ "--i": index } as React.CSSProperties}>{word}</span></span>)}
       </h2>
       {theme && <span className="curtain__bar" aria-hidden="true" />}
