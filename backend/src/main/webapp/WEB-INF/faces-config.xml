@@ -3,6 +3,10 @@
               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
               xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-facesconfig_4_1.xsd"
               version="4.1">
+  <!-- Faces resources (css/js) get the deploy stamp in their URL, so no browser or proxy keeps an old copy. -->
+  <application>
+    <resource-handler>com.impeccableboard.web.VersionedResourceHandler</resource-handler>
+  </application>
   <!-- Serve .xhtml views as HTML5: no XML declaration in front of the DOCTYPE. -->
   <faces-config-extension>
     <facelets-processing>

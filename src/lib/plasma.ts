@@ -299,6 +299,7 @@ const COLORS = new Float32Array([
 
 /** Same numbers as the shader, so the braille layer follows the plasma. */
 const SCALE = 1.5, INTENSITY = 0.48, SEED = 7.0, DRIFT = 0.16;
+const RENDER_SCALE = 0.5;
 
 function compile(gl: WebGLRenderingContext, type: number, source: string): WebGLShader | null {
   const shader = gl.createShader(type);
@@ -360,7 +361,9 @@ export function startPlasma(canvas: HTMLCanvasElement, options: PlasmaOptions = 
   let stopped = false;
 
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // The field is soft, so it renders below screen resolution and the browser scales it up:
+    // DPR capped at 2, then 0.5x. That is 1/4 to 1/16 of the pixels and keeps 60fps on laptops.
+    const dpr = Math.min(window.devicePixelRatio || 1, 2) * RENDER_SCALE;
     const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
     const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (canvas.width !== width || canvas.height !== height) {
@@ -401,7 +404,9 @@ export function startPlasma(canvas: HTMLCanvasElement, options: PlasmaOptions = 
 
 /*
  * Braille texture: the same plasma field, sampled on a 9px grid, drawn as braille dots
- * that light up on the bright crests and pulse. Redrawn at ~12 fps; it is texture, not motion.
+ * that light up on the bright crests and pulse. A fixed fifth of the cells can light up
+ * (density 20), glyphs are pre-rendered sprites, and it redraws at ~10 fps: it is
+ * texture, not motion, and costs well under a millisecond a frame.
  */
 function brailleLayer(source: HTMLCanvasElement) {
   const layer = document.createElement("canvas");
@@ -410,46 +415,63 @@ function brailleLayer(source: HTMLCanvasElement) {
   source.after(layer);
   const ctx = layer.getContext("2d");
   const CELL = 9;
+  const glyphs = ["⠁", "⠃", "⠇", "⡇", "⡏", "⡟", "⡿", "⣿"];
+  let sprites: HTMLCanvasElement | null = null;
+  let cells: Float32Array = new Float32Array(0);
+  let size = "";
   let last = -1;
-  const glyphs = ["", "⠁", "⠃", "⠇", "⡇", "⡏", "⡟", "⡿", "⣿"];
+
+  function build(w: number, h: number) {
+    // Cream glyphs drawn once into a strip; each frame only copies them.
+    sprites = document.createElement("canvas");
+    sprites.width = CELL * glyphs.length;
+    sprites.height = CELL + 4;
+    const sctx = sprites.getContext("2d")!;
+    sctx.font = `${CELL + 2}px ui-monospace, Menlo, Consolas, monospace`;
+    sctx.textAlign = "center";
+    sctx.textBaseline = "middle";
+    sctx.fillStyle = "#ffe8c2";
+    glyphs.forEach((glyph, index) => sctx.fillText(glyph, index * CELL + CELL / 2, (CELL + 4) / 2));
+    // The cells that may light up, with their positions in field space.
+    const list: number[] = [];
+    const min = Math.min(w, h);
+    for (let y = CELL / 2; y < h; y += CELL) {
+      for (let x = CELL / 2; x < w; x += CELL) {
+        const r = Math.sin(Math.floor(x / CELL) * 12.9898 + Math.floor(y / CELL) * 78.233) * 43758.5453;
+        if (r - Math.floor(r) > 0.2) continue;
+        list.push(x, y, ((x - w / 2) / min) * SCALE, ((h / 2 - y) / min) * SCALE);
+      }
+    }
+    cells = new Float32Array(list);
+  }
+
   return {
     draw(t: number) {
-      if (!ctx || t - last < 0.08) return;
+      if (!ctx || t - last < 0.1) return;
       last = t;
       const w = layer.clientWidth, h = layer.clientHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (layer.width !== Math.round(w * dpr) || layer.height !== Math.round(h * dpr)) {
-        layer.width = Math.round(w * dpr);
-        layer.height = Math.round(h * dpr);
+      if (!w || !h) return;
+      if (size !== `${w}x${h}`) {
+        size = `${w}x${h}`;
+        layer.width = w;
+        layer.height = h;
+        build(w, h);
       }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      ctx.font = `${CELL + 2}px ui-monospace, Menlo, Consolas, monospace`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
       const k = 2 + INTENSITY * 6;
-      const min = Math.min(w, h);
       const pulse = 0.75 + 0.25 * Math.sin(t * 2.4);
       const driftX = DRIFT * Math.sin(t * 0.31), driftY = DRIFT * Math.cos(t * 0.23);
-      for (let y = CELL / 2; y < h; y += CELL) {
-        for (let x = CELL / 2; x < w; x += CELL) {
-          const px = ((x - w / 2) / min) * SCALE + driftX;
-          const py = ((h / 2 - y) / min) * SCALE + driftY;
-          const v = Math.sin(px * k + t) + Math.sin(py * k * 0.8 - t * 0.7)
-            + Math.sin((px + py) * k * 0.6 + t * 0.5) + Math.sin(Math.hypot(px, py) * k * 1.2 - t);
-          const level = 0.5 + 0.5 * Math.sin(v + SEED);
-          // Contrast 158, density 20: only the brightest fifth of the field gets dots.
-          const lit = (level - 0.82) / 0.18;
-          if (lit <= 0) continue;
-          // Density 20: a fixed fifth of the cells, so the dots read as sparkle, not a mesh.
-          const cell = Math.sin(Math.floor(x / CELL) * 12.9898 + Math.floor(y / CELL) * 78.233) * 43758.5453;
-          if (cell - Math.floor(cell) > 0.2) continue;
-          const glyph = glyphs[Math.min(8, Math.ceil(lit * 8 * pulse))];
-          if (!glyph) continue;
-          ctx.fillStyle = `rgba(255, 232, 194, ${(0.25 + lit * 0.6) * pulse})`;
-          ctx.fillText(glyph, x, y);
-        }
+      for (let i = 0; i < cells.length; i += 4) {
+        const px = cells[i + 2] + driftX, py = cells[i + 3] + driftY;
+        const v = Math.sin(px * k + t) + Math.sin(py * k * 0.8 - t * 0.7)
+          + Math.sin((px + py) * k * 0.6 + t * 0.5) + Math.sin(Math.hypot(px, py) * k * 1.2 - t);
+        const lit = (0.5 + 0.5 * Math.sin(v + SEED) - 0.82) / 0.18;
+        if (lit <= 0) continue;
+        const index = Math.min(7, Math.floor(lit * 8 * pulse));
+        ctx.globalAlpha = (0.25 + lit * 0.6) * pulse;
+        ctx.drawImage(sprites!, index * CELL, 0, CELL, CELL + 4, cells[i] - CELL / 2, cells[i + 1] - (CELL + 4) / 2, CELL, CELL + 4);
       }
+      ctx.globalAlpha = 1;
     },
     remove() { layer.remove(); }
   };

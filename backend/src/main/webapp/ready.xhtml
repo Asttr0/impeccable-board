@@ -6,7 +6,7 @@
                 xmlns:nb="jakarta.faces.composite/nb">
   <ui:define name="title">Ready — Impeccable Board</ui:define>
   <ui:define name="head">
-    <link rel="stylesheet" href="#{request.contextPath}/assets/plasma.css"/>
+    <link rel="stylesheet" href="#{request.contextPath}/assets/plasma.css?v=#{build.stamp}"/>
     <h:outputStylesheet library="css" name="ready.css"/>
   </ui:define>
   <ui:define name="body">
@@ -58,6 +58,6 @@
   </ui:define>
   <ui:define name="scripts">
     <h:outputScript library="js" name="ready.js" target="body"/>
-    <script type="module" src="#{request.contextPath}/assets/plasma.js"></script>
+    <script type="module" src="#{request.contextPath}/assets/plasma.js?v=#{build.stamp}"></script>
   </ui:define>
 </ui:composition>

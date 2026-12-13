@@ -13,9 +13,11 @@ export default defineConfig({
     sourcemap: true,
     manifest: true,
     rollupOptions: {
-      input: { room: "src/room.tsx", fonts: "src/fonts.ts", plasma: "src/plasma.ts" },
+      input: { room: "src/room.ts", fonts: "src/fonts.ts", plasma: "src/plasma.ts" },
       output: {
         entryFileNames: "assets/[name].js",
+        // Vite's preload helper gets its own chunk, so no chunk imports an entry (room.js) back.
+        manualChunks: (id) => (id.includes("preload-helper") ? "preload-helper" : undefined),
         chunkFileNames: "assets/[name]-[hash].js",
         assetFileNames: (asset) => (asset.names?.[0] ?? asset.name ?? "").endsWith(".css") ? "assets/[name].css" : "assets/[name]-[hash][extname]"
       }

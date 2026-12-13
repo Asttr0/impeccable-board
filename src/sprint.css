@@ -3,7 +3,6 @@
  * ink lines, hard offset shadows, the red pen, big black display type that rises out
  * of masks, mono eyebrows, and the ink pill / pen button. Motion is CSS only.
  */
-@property --hole { syntax: "<length>"; inherits: false; initial-value: 0px; }
 
 :root {
   --display: "Public Sans Variable", system-ui, sans-serif;
@@ -20,10 +19,12 @@
 .word-mask { display: inline-block; overflow: hidden; padding: .06em .02em 0; margin: 0 .1em -.06em; vertical-align: top; }
 .word-mask > span { display: inline-block; animation: word-rise 1s var(--rise) calc(var(--d, 0s) + var(--i, 0) * 70ms) both; }
 @keyframes word-rise { from { transform: translateY(108%); } }
-/* Pen buttons: on hover a warm light glides across, like the silver glint buttons. */
-.sprint-shell .cta, .vote-sheet .cta { min-height: 44px; padding: 0 22px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: white; font-weight: 750; font-size: 15px; border: 2px solid var(--ink); border-radius: 999px; background: radial-gradient(closest-side, rgba(255,232,194,.7), rgba(255,232,194,0)) no-repeat var(--glint-x) 50% / 40% 240%, linear-gradient(180deg, #e8593d 0%, #d9442b 50%, #c3341d 100%); box-shadow: 2px 2px 0 var(--ink), inset 0 1px 0 rgba(255,255,255,.3); transition: transform 220ms var(--rise), box-shadow 220ms var(--ease); }
-.sprint-shell .cta:hover:not(:disabled), .vote-sheet .cta:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 3px 3px 0 var(--ink), inset 0 1px 0 rgba(255,255,255,.3); animation: glint-spot 1.5s cubic-bezier(.45, 0, .25, 1) infinite; }
-.sprint-shell .cta:active:not(:disabled), .vote-sheet .cta:active:not(:disabled) { transform: translateY(1px); }
+/* Pen buttons: on hover a warm light glides across (transform only), like the glint buttons. */
+.sprint-shell .cta, .vote-sheet .cta { position: relative; isolation: isolate; overflow: hidden; min-height: 44px; padding: 0 22px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: white; font-weight: 750; font-size: 15px; border: 2px solid var(--ink); border-radius: 999px; background: linear-gradient(180deg, #e8593d 0%, #d9442b 50%, #c3341d 100%); box-shadow: 2px 2px 0 var(--ink), inset 0 1px 0 rgba(255,255,255,.3); transition: transform 380ms cubic-bezier(.22, 1, .36, 1), box-shadow 380ms cubic-bezier(.22, 1, .36, 1); }
+.sprint-shell .cta::before, .vote-sheet .cta::before { content: ""; position: absolute; z-index: -1; top: -40%; bottom: -40%; left: 0; width: 40%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,232,194,.65), transparent); opacity: 0; transform: translateX(-120%); transition: opacity 300ms ease; pointer-events: none; }
+.sprint-shell .cta:hover:not(:disabled), .vote-sheet .cta:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink), inset 0 1px 0 rgba(255,255,255,.3); }
+.sprint-shell .cta:hover:not(:disabled)::before, .vote-sheet .cta:hover:not(:disabled)::before { opacity: 1; animation: glint-glide 1.9s cubic-bezier(.45, .05, .25, 1) infinite; }
+.sprint-shell .cta:active:not(:disabled), .vote-sheet .cta:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); transition-duration: 120ms; }
 
 /* ---------- Top bar (Lobster Two, icons) ---------- */
 .sprint-bar, .idea-side, .theme-tag, .archive-dock { --lobster: "Lobster Two", "Caveat Variable", cursive; }
@@ -52,7 +53,7 @@
 @keyframes draw { from { transform: scaleX(0); } }
 
 .faces { display: flex; align-items: center; padding-left: 8px; transition: opacity 300ms; }
-.faces > span { width: 32px; height: 32px; margin-left: -8px; display: grid; place-items: center; color: white; background: var(--avatar, var(--ink-soft)); border: 2px solid var(--paper); border-radius: 50%; box-shadow: 0 0 0 1.5px var(--ink); font-size: 13px; font-weight: 700; letter-spacing: -.02em; transition: transform 300ms var(--rise); animation: pop 500ms var(--rise) both; }
+.faces > span { width: 32px; height: 32px; margin-left: -8px; display: grid; place-items: center; color: white; background: var(--avatar, var(--ink-soft)); border: 2px solid var(--paper); border-radius: 50%; box-shadow: 0 0 0 1.5px var(--ink); font-family: var(--display); font-size: 11px; font-weight: 800; transition: transform 300ms var(--rise); animation: pop 500ms var(--rise) both; }
 .faces .faces__more { color: var(--ink); background: var(--paper-edge); }
 .faces > span:hover { transform: translateY(-3px); z-index: 1; }
 .faces--offline, .faces--connecting { opacity: .45; }
@@ -203,16 +204,15 @@
 
 /* ---------- Curtain: a phase begins ---------- */
 .curtain { position: fixed; inset: 0; z-index: 120; padding: 6vw; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; cursor: pointer;
-  --d: .35s;
-  mask-image: radial-gradient(circle var(--hole) at 50% 50%, transparent calc(var(--hole) - 1px), #000 var(--hole));
-  animation: curtain-in 450ms cubic-bezier(.7, 0, .2, 1) both, curtain-open 800ms cubic-bezier(.7, 0, .2, 1) 1.45s forwards; }
-.curtain--theme { --d: .55s; animation: curtain-in 500ms cubic-bezier(.7, 0, .2, 1) both, curtain-open 900ms cubic-bezier(.7, 0, .2, 1) 2.95s forwards; }
+  --d: .3s; will-change: opacity, transform;
+  animation: curtain-in 420ms cubic-bezier(.22, 1, .36, 1) both, curtain-out 520ms cubic-bezier(.64, 0, .78, 0) 1.6s forwards; }
+.curtain--theme { --d: .45s; animation: curtain-in 480ms cubic-bezier(.22, 1, .36, 1) both, curtain-out 600ms cubic-bezier(.64, 0, .78, 0) 3.1s forwards; }
 .curtain__kicker { font-size: clamp(18px, 2vw, 24px); color: rgba(255,255,255,.8); animation: fade 500ms ease .35s both; }
 .curtain__text { max-width: 1200px; font-size: clamp(56px, 10vw, 170px); }
 .curtain--theme .curtain__text { font-size: clamp(40px, 6.6vw, 110px); }
 .curtain__bar { width: min(340px, 50vw); height: 6px; background: var(--stage-accent); border-radius: 6px; transform-origin: left; animation: draw 1.2s var(--ease) 1.1s both; }
-@keyframes curtain-in { from { clip-path: circle(0% at 50% 50%); } to { clip-path: circle(150% at 50% 50%); } }
-@keyframes curtain-open { to { --hole: 150vmax; visibility: hidden; } }
+@keyframes curtain-in { from { opacity: 0; transform: scale(1.04); } }
+@keyframes curtain-out { to { opacity: 0; transform: scale(.98); visibility: hidden; } }
 
 /* ---------- The end ---------- */
 .wrap-card { position: fixed; left: 50%; bottom: 26px; z-index: 30; padding: 14px 50px 14px 22px; display: grid; color: var(--paper); background: var(--ink); border-radius: 6px; box-shadow: 6px 6px 0 var(--hl-green-strong); transform: translateX(-50%); animation: dock-up 800ms var(--rise) both; }
@@ -270,11 +270,8 @@
 .join-pad:focus-within { border-color: rgba(255,255,255,.4); }
 .join-stage .form-error { margin: 0; color: #ffd3c8; }
 
-/* The ink version of the glint button, for the paper top bar: a warm light slides across. */
-.glint--ink { color: var(--paper); border-color: var(--ink); background:
-    radial-gradient(closest-side, rgba(244,157,55,.55), rgba(244,157,55,0)) no-repeat var(--glint-x) 50% / 46% 220%,
-    linear-gradient(180deg, #4a4d6a 0%, #2b2d42 48%, #1c1e30 52%, #33364f 100%);
-  box-shadow: 2px 2px 0 var(--pen), inset 0 1px 0 rgba(255,255,255,.25); font-family: var(--lobster); font-size: 19px; font-weight: 700; }
-.glint--ink::after { background-image: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.22) 48%, transparent 62%); }
+/* The ink version of the glint button, for the paper top bar: a warm light glides across. */
+.glint--ink { --spot: rgba(244,157,55,.6); color: var(--paper); border-color: var(--ink); background: linear-gradient(180deg, #4a4d6a 0%, #2b2d42 48%, #1f2134 52%, #33364f 100%);
+  box-shadow: 2px 2px 0 var(--pen), inset 0 1px 0 rgba(255,255,255,.22); font-family: var(--lobster); font-size: 19px; font-weight: 700; }
 .glint--ink .glint__disc { width: 30px; height: 30px; }
-@media (hover: hover) { .glint--ink:hover:not(:disabled) { box-shadow: 3px 3px 0 var(--pen), inset 0 1px 0 rgba(255,255,255,.25); } }
+@media (hover: hover) { .glint--ink:hover:not(:disabled) { box-shadow: 3px 3px 0 var(--pen), inset 0 1px 0 rgba(255,255,255,.22); } }

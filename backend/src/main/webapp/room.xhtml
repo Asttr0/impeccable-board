@@ -47,9 +47,9 @@
   </ui:define>
   <ui:define name="scripts">
     <ui:fragment rendered="#{notebook.found}">
-      <!-- No ?v= stamp here: the canvas chunks import "./room.js" back, and a second URL would run it twice.
-           The server answers assets with Cache-Control: no-cache, so browsers re-check it on every load. -->
-      <script type="module" src="#{request.contextPath}/assets/room.js"></script>
+      <!-- room.js is a small entry that nothing imports back, so the deploy stamp is safe here;
+           it loads the canvas as a hashed chunk. -->
+      <script type="module" src="#{request.contextPath}/assets/room.js?v=#{build.stamp}"></script>
     </ui:fragment>
   </ui:define>
 </ui:composition>

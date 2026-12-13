@@ -11,9 +11,10 @@ import jakarta.inject.Named;
 @Named("build")
 @ApplicationScoped
 public class BuildBean {
-    private final String stamp = Long.toString(System.currentTimeMillis(), 36);
+    /** Fixed when the application loads, so it changes on every deploy. */
+    static final String STAMP = Long.toString(System.currentTimeMillis(), 36);
 
     public String getStamp() {
-        return stamp;
+        return STAMP;
     }
 }
