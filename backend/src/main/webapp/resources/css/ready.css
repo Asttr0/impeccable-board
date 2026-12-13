@@ -38,3 +38,17 @@
 @media (prefers-reduced-motion: reduce) {
   .ready-mask > span, .ready-link, .ready-foot { animation: none; }
 }
+
+/* Copy + QR buttons, and the QR dialog */
+.ready-actions { display: inline-flex; align-items: center; gap: 8px; }
+.ready-link .ready-qr { width: 40px; padding: 0; justify-content: center; }
+.qr-dialog { width: min(360px, calc(100% - 40px)); padding: 26px 26px 22px; color: #14162a; text-align: center; background: #fff; border: 0; border-radius: 26px; box-shadow: 0 40px 100px -30px rgba(0, 0, 0, .8); }
+.qr-dialog[open] { animation: qr-in 420ms cubic-bezier(.22, 1, .36, 1) both; }
+.qr-dialog::backdrop { background: rgba(5, 5, 10, .7); }
+.qr-dialog h2 { margin: 0 0 14px; font-size: 22px; font-weight: 850; letter-spacing: -.01em; }
+.qr-dialog__code { padding: 10px; background: #fff; border: 1px solid #e3e5ee; border-radius: 16px; }
+.qr-dialog__code svg { display: block; width: 100%; height: auto; }
+.qr-dialog p { margin: 14px 0 16px; font-size: 14px; color: #4b4e68; }
+.qr-dialog form { margin: 0; }
+.qr-dialog .glint { border-color: #d5d9e4; }
+@keyframes qr-in { from { opacity: 0; transform: translateY(16px) scale(.96); } }

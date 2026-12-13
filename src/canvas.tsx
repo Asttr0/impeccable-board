@@ -6,11 +6,14 @@ import "./asset-path";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { Room } from "./components/Room";
+import { takeLibraryReturn } from "./lib/library";
 
 declare const __BUILD_TIME__: string;
 console.info(`[board] canvas built ${__BUILD_TIME__} (three modes)`);
 
 const root = document.getElementById("root")!;
+// Back from libraries.excalidraw.com: restore this board's link before it reads its key.
+takeLibraryReturn(root.dataset.roomId!);
 ReactDOM.createRoot(root).render(
   <React.StrictMode>
     <Room roomId={root.dataset.roomId!} />

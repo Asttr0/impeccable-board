@@ -29,20 +29,26 @@
           <div class="ready-links">
             <div class="ready-link glass">
               <i><nb:icon name="shield-check" size="18"/></i><div><strong>Host</strong><span>Runs the session. Keep it.</span></div>
-              <button type="button" data-copy="facilitator"><nb:icon name="copy" size="15"/><span>Copy</span></button>
+              <span class="ready-actions"><button type="button" class="ready-qr" data-qr="facilitator" data-qr-label="Host" aria-label="Show a QR code for the host link"><nb:icon name="qr-code" size="16"/></button><button type="button" data-copy="facilitator"><nb:icon name="copy" size="15"/><span>Copy</span></button></span>
             </div>
             <div class="ready-link glass ready-link--main">
               <i><nb:icon name="users-round" size="18"/></i><div><strong>Teammates</strong><span>Send this one to the group.</span></div>
-              <button type="button" data-copy="editor"><nb:icon name="copy" size="15"/><span>Copy</span></button>
+              <span class="ready-actions"><button type="button" class="ready-qr" data-qr="editor" data-qr-label="Teammates" aria-label="Show a QR code for the teammates link"><nb:icon name="qr-code" size="16"/></button><button type="button" data-copy="editor"><nb:icon name="copy" size="15"/><span>Copy</span></button></span>
             </div>
             <div class="ready-link glass">
               <i><nb:icon name="eye" size="18"/></i><div><strong>Viewer</strong><span>Can watch, can't touch.</span></div>
-              <button type="button" data-copy="viewer"><nb:icon name="copy" size="15"/><span>Copy</span></button>
+              <span class="ready-actions"><button type="button" class="ready-qr" data-qr="viewer" data-qr-label="Viewer" aria-label="Show a QR code for the viewer link"><nb:icon name="qr-code" size="16"/></button><button type="button" data-copy="viewer"><nb:icon name="copy" size="15"/><span>Copy</span></button></span>
             </div>
           </div>
           <div class="ready-foot">
             <a class="glint ready-cta" href="#" data-open="true">Open the session<span class="glint__disc" aria-hidden="true"><nb:icon name="arrow-right" size="17"/></span></a>
           </div>
+          <dialog class="qr-dialog" data-qr-dialog="true" aria-labelledby="qr-title">
+            <h2 id="qr-title" data-qr-title="true">Scan to join</h2>
+            <div class="qr-dialog__code" data-qr-code="true"></div>
+            <p>Opens the board straight away, on any phone or tablet.</p>
+            <form method="dialog"><button class="glint glint--small glint--plain" type="submit">Done</button></form>
+          </dialog>
           <p class="no-js form-error">Turn on JavaScript to create the session's secret key.</p>
         </section>
       </ui:fragment>

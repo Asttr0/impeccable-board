@@ -29,6 +29,10 @@
   sessionStorage.removeItem("impeccable-board:theme");
 
   sheet.querySelector("[data-open]").href = link("facilitator");
+  // The QR buttons (drawn by assets/plasma.js) read their link from here.
+  sheet.querySelectorAll("[data-qr]").forEach(function (button) {
+    button.setAttribute("data-url", link(button.getAttribute("data-qr")));
+  });
   sheet.querySelectorAll("[data-copy]").forEach(function (button) {
     var label = button.querySelector("span");
     button.addEventListener("click", function () {

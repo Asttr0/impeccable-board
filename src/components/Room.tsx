@@ -22,6 +22,8 @@ import {
   type BoardOwner, type CanvasBinding, type VoteState
 } from "../lib/sprint";
 import { Plasma } from "./sprint/Plasma";
+import { fetchLibrary, INCOMING_LIBRARY_KEY, rememberReturn, savedLibrary, saveLibrary, takeIncomingLibrary } from "../lib/library";
+import { Curtain, curtainFor, usePhaseCurtain } from "./sprint/Curtain";
 import { SprintRoom } from "./sprint/SprintRoom";
 import { Brand } from "./Brand";
 import { StructuredBoard } from "./StructuredBoard";
@@ -105,9 +107,11 @@ export function Room({ roomId }: { roomId: string }) {
   const [floaters, setFloaters] = useState<Array<{ id: string; emoji: string; x: number }>>([]);
   // Host only: a past board opened read-only from the archive while the group builds.
   const [archiveOwner, setArchiveOwner] = useState<string | null>(null);
+  // Hackathon phase changes play a curtain first; `shownPhase` only moves once it covers the screen.
+  const { phase: shownPhase, curtain, play: playCurtain } = usePhaseCurtain(session, sessionMode(session) === "hackathon");
   const archiveOpen = Boolean(archiveOwner) && role === "facilitator" && sessionMode(session) === "hackathon"
-    && (session?.phase === "develop" || session?.phase === "prototype" || session?.phase === "closed");
-  const binding: CanvasBinding = archiveOpen ? "archive" : canvasBinding(sessionMode(session), session?.phase ?? "lobby");
+    && (shownPhase === "develop" || shownPhase === "prototype" || shownPhase === "closed");
+  const binding: CanvasBinding = archiveOpen ? "archive" : canvasBinding(sessionMode(session), shownPhase ?? "lobby");
   const bindingRef = useRef<CanvasBinding>(binding);
   bindingRef.current = binding;
   const archiveRef = useRef<string | null>(null);
@@ -510,13 +514,49 @@ export function Room({ roomId }: { roomId: string }) {
     node.style.setProperty("--grid-y", `${scrollY * zoom}px`);
   }), [viewStore, joined]);
 
+  /** Opens the shape library; remembers this board's link so libraries.excalidraw.com can send you back. */
+  function openLibrary() {
+    rememberReturn(roomId);
+    apiRef.current?.toggleSidebar({ name: "default" });
+  }
+
+  /** A library picked on libraries.excalidraw.com: add it here and open the library panel. */
+  async function addIncomingLibrary() {
+    const api = apiRef.current;
+    if (!api) return;
+    const url = takeIncomingLibrary();
+    if (!url) return;
+    try {
+      await api.updateLibrary({ libraryItems: await fetchLibrary(url), merge: true, openLibraryMenu: true, prompt: false } as any);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That library couldn't be added.");
+    }
+  }
+  const addIncomingRef = useRef(addIncomingLibrary);
+  addIncomingRef.current = addIncomingLibrary;
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => { if (event.key === INCOMING_LIBRARY_KEY && event.newValue) void addIncomingRef.current(); };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  function isHackathonRoom(): boolean {
+    if (session) return sessionMode(session) === "hackathon";
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(`impeccable-board:draft:${roomId}`) ?? "null") as { mode?: string; recipe?: { id?: string } } | null;
+      return draft?.mode === "hackathon" || draft?.recipe?.id === "hackathon-sprint";
+    } catch { return false; }
+  }
+
   function join(event: React.FormEvent) {
     event.preventDefault();
     if (name.trim().length < 2) return setError("Pick a name with at least two characters.");
     localStorage.setItem("impeccable-board:name", name.trim());
     setName(name.trim());
-    setJoined(true);
     setError("");
+    // Hackathon: the curtain covers the join screen first, then the lobby appears under it.
+    if (isHackathonRoom()) playCurtain("enter", curtainFor("enter", session, name.trim())!, () => setJoined(true));
+    else setJoined(true);
   }
 
   const sceneSignatureRef = useRef("");
@@ -787,8 +827,13 @@ export function Room({ roomId }: { roomId: string }) {
       draftTitle = draft?.question ?? "";
       draftMode = draft?.recipe?.name ?? "";
     } catch { /* an older plain-text draft */ }
-    return <LobbyGate name={name} setName={setName} join={join} status={status} error={error}
-      title={session?.decision.question ?? draftTitle} mode={session?.recipe?.name ?? (draftMode || "Session")} />;
+    return (
+      <>
+        <LobbyGate name={name} setName={setName} join={join} status={status} error={error}
+          title={session?.decision.question ?? draftTitle} mode={session?.recipe?.name ?? (draftMode || "Session")} />
+        <Curtain curtain={curtain} />
+      </>
+    );
   }
 
   const activeSession = session ?? createSession("Waiting for the host to open this notebook…");
@@ -808,12 +853,13 @@ export function Room({ roomId }: { roomId: string }) {
     { id: "fit", label: "Zoom to fit the whole board", group: "View", run: () => apiRef.current?.scrollToContent(undefined, { fitToViewport: true, animate: true }) },
     { id: "drawer", label: drawerOpen ? "Hide the notebook panel" : "Show the notebook panel", group: "View", run: () => setDrawerOpen((open) => !open) },
     { id: "list", label: structuredOpen ? "Back to the canvas" : "Show the board as a list", group: "View", run: () => setStructuredOpen((open) => !open) },
-    { id: "library", label: "Open the shape library", group: "Board", run: () => apiRef.current?.toggleSidebar({ name: "default" }) },
+    { id: "library", label: "Open the shape library", group: "Board", run: () => openLibrary() },
     ...(role === "facilitator" && nextPhase(activeSession.phase) ? [{ id: "next", label: `Next step: ${phases.find((phase) => phase.id === nextPhase(activeSession.phase))?.label ?? "Close notebook"}`, group: "Session", run: advance }] : []),
     ...(role === "facilitator" ? [3, 5, 10].map((minutes) => ({ id: `timer-${minutes}`, label: `Start a ${minutes}-minute sprint`, group: "Timer", run: () => updateSession({ ...activeSession, timerEndsAt: Date.now() + minutes * 60_000 }) })) : [])
   ];
 
-  const mode = sessionMode(session);
+  // The host's session is written just after they join: until then, go by what they picked on the start page.
+  const mode = session ? sessionMode(session) : isHackathonRoom() ? "hackathon" : sessionMode(session);
   const sprint = mode === "hackathon" || mode === "notebook";
   const sprintLocked = role === "viewer" || binding === "gallery" || binding === "archive" || activeSession.phase === "lobby" || activeSession.phase === "closed"
     || (binding === "own" && activeSession.phase !== "brainstorm");
@@ -826,22 +872,33 @@ export function Room({ roomId }: { roomId: string }) {
         if (files.length) api.addFiles(files as any);
         if (pendingRemote.current.size) scheduleRemoteApply();
         window.setTimeout(() => showBinding(true), 0);
+        window.setTimeout(() => void addIncomingLibrary(), 400);
       }}
       onChange={onSceneChange}
+      onLibraryChange={(items) => saveLibrary(items)}
       onPointerUpdate={onPointerUpdate}
       viewModeEnabled={sprint ? sprintLocked : canvasLocked}
       theme="light"
       name="Brainstorm"
-      initialData={{ elements: elementsRef.current, files: filesRef.current as any, appState: { viewBackgroundColor: "transparent", currentItemRoughness: 0, currentItemStrokeColor: inkColor, currentItemFontFamily: 5, currentItemRoundness: "round" } as any }}
+      initialData={{ elements: elementsRef.current, files: filesRef.current as any, libraryItems: savedLibrary(), appState: { viewBackgroundColor: "transparent", currentItemRoughness: 0, currentItemStrokeColor: inkColor, currentItemFontFamily: 5, currentItemRoundness: "round" } as any }}
       UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, toggleTheme: false, changeViewBackgroundColor: false } }}
     />
   );
+
+  if (sprint && !session && mode === "hackathon") {
+    return (
+      <>
+        <main className="lobby-stage plasma-stage" aria-busy="true"><Plasma /></main>
+        <Curtain curtain={curtain} />
+      </>
+    );
+  }
 
   if (sprint) {
     return (
       <>
         <SprintRoom
-          session={activeSession}
+          session={{ ...activeSession, phase: shownPhase ?? activeSession.phase }}
           role={role}
           me={clientId.current}
           people={Object.values(presence)}
@@ -854,7 +911,7 @@ export function Room({ roomId }: { roomId: string }) {
             </div>
           )}
           dock={<ToolDock store={viewStore} disabled={sprintLocked} noteColor={noteColor} setNoteColor={setNoteColor} onTool={setTool} onNote={() => placeNote()} templates={templates}
-            onTemplate={(id) => void placeTemplate(id)} onSpark={() => shakeSpark()} onLibrary={() => apiRef.current?.toggleSidebar({ name: "default" })} />}
+            onTemplate={(id) => void placeTemplate(id)} onSpark={() => shakeSpark()} onLibrary={() => openLibrary()} />}
           cursors={binding === "main" ? <RemoteCursors store={viewStore} targets={cursorTargets} people={Object.values(presence)} myId={clientId.current} /> : null}
           boards={boardsRef.current}
           owners={{ ...ownersRef.current, ...Object.fromEntries(Object.values(presence).map((person) => [person.clientId, { name: person.name, color: person.color }])) }}
@@ -881,6 +938,7 @@ export function Room({ roomId }: { roomId: string }) {
         {spark && sparkDeck && <div className="sprint-spark"><SparkCard spark={spark} kinds={sparkDeck.kinds} onShuffle={() => shakeSpark()} onClose={() => setSpark(null)}
           onPin={sprintLocked ? undefined : () => { placeNote(spark.text, "#ffffff"); setSpark(null); }} /></div>}
         {error && <div className="error-toast" role="alert">{error}<button onClick={() => setError("")} aria-label="Dismiss error"><X size={16} /></button></div>}
+        <Curtain curtain={curtain} />
         <p className="sr-only" aria-live="polite">Phase: {activeSession.phase}. Connection: {status}.</p>
       </>
     );
@@ -923,7 +981,7 @@ export function Room({ roomId }: { roomId: string }) {
           {!structuredOpen && (
             <>
               <ToolDock store={viewStore} disabled={canvasLocked} noteColor={noteColor} setNoteColor={setNoteColor} onTool={setTool} onNote={() => placeNote()} templates={templates}
-                onTemplate={(id) => void placeTemplate(id)} onSpark={() => shakeSpark()} onLibrary={() => apiRef.current?.toggleSidebar({ name: "default" })} />
+                onTemplate={(id) => void placeTemplate(id)} onSpark={() => shakeSpark()} onLibrary={() => openLibrary()} />
               <CanvasOverlay store={viewStore} elements={sceneElements} reactions={reactions} myId={clientId.current}
                 canReact={role !== "viewer" && activeSession.phase !== "private-input" && activeSession.phase !== "lobby" && activeSession.phase !== "closed"} onReact={react} />
               <RemoteCursors store={viewStore} targets={cursorTargets} people={Object.values(presence)} myId={clientId.current} />
@@ -981,6 +1039,15 @@ function LobbyGate({ name, setName, join, status, error, title, mode }: {
 }
 
 function MissingSecrets() {
+  // Back from libraries.excalidraw.com in a tab that never had this board open.
+  if (localStorage.getItem(INCOMING_LIBRARY_KEY)) {
+    return (
+      <main className="missing-room">
+        <LockKeyhole size={42} /><h1>Library on its way.</h1>
+        <p>Go back to your board's tab: the library is added there and its panel opens. You can close this tab.</p>
+      </main>
+    );
+  }
   return (
     <main className="missing-room">
       <LockKeyhole size={42} /><h1>This link is missing a piece.</h1>

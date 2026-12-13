@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Archive, ArrowLeft, ArrowRight, Check, Crown, Download, EyeOff, FileCode2, FileJson, FileText, Hammer, Image as ImageIcon, Lightbulb, LockKeyhole, MessagesSquare, Plus, Sparkles, Timer, Vote, X, type LucideIcon } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight, Check, Crown, Download, EyeOff, FileCode2, FileJson, FileText, Hammer, Home, Image as ImageIcon, Lightbulb, LockKeyhole, MessagesSquare, Plus, Sparkles, Timer, Vote, X, type LucideIcon } from "lucide-react";
 import type { PresenceState, ReactionKind, RoomRole, SessionPhase, SessionState } from "../../../shared/protocol";
 import { highlighterColors } from "../../lib/notes";
 import { reactionCounts, reactionKinds, type ReactionState } from "../../lib/reactions";
@@ -9,6 +9,7 @@ import {
 } from "../../lib/sprint";
 import { useView, type ViewStore } from "../room/viewStore";
 import { Plasma } from "./Plasma";
+import { Avatar } from "./Avatar";
 
 export interface SprintRoomProps {
   session: SessionState;
@@ -65,7 +66,6 @@ export function SprintRoom(props: SprintRoomProps) {
     return (
       <main className="sprint-shell sprint-shell--lobby">
         <SprintLobby {...props} />
-        <Curtain session={session} />
       </main>
     );
   }
@@ -81,6 +81,12 @@ export function SprintRoom(props: SprintRoomProps) {
         <div className="sprint-bar__end">
           {hackathon && (phase === "brainstorm" || phase === "develop" || phase === "prototype") && <Countdown endsAt={session.timerEndsAt} canControl={isHost} onSet={props.onTimer} />}
           <Faces people={props.people} status={props.status} />
+          {phase === "closed" && (
+            <a className="glint glint--ink glint--small sprint-home" href="/" title="Back to the start page">
+              <span className="sprint-cta__label">Start over</span>
+              <span className="glint__disc" aria-hidden="true"><Home size={15} /></span>
+            </a>
+          )}
           {action && (
             <button className="glint glint--ink glint--small sprint-cta" onClick={props.onAdvance}>
               <span className="sprint-cta__label">{action}</span>
@@ -109,7 +115,6 @@ export function SprintRoom(props: SprintRoomProps) {
 
       {phase === "vote" && <VoteSheet {...props} order={order} isHost={isHost} />}
       {phase === "closed" && hackathon && binding !== "archive" && <WrapPanel {...props} isHost={isHost} />}
-      <Curtain session={session} />
     </main>
   );
 }
@@ -129,7 +134,7 @@ function SprintLobby({ session, role, people, status, onStart }: SprintRoomProps
       <div className="lobby-seal"><LockKeyhole size={14} aria-hidden="true" /><span>Theme sealed</span></div>
       <ul className="lobby-people" aria-label="Who's here">
         {people.map((person) => (
-          <li key={person.clientId} className="glass" style={{ "--avatar": person.color } as React.CSSProperties}><i>{initials(person.name)}</i><span>{person.name}</span></li>
+          <li key={person.clientId} className="glass"><Avatar id={person.clientId} name={person.name} size={34} /><span>{person.name}</span></li>
         ))}
       </ul>
       {isHost ? (
@@ -172,9 +177,19 @@ function Stepper({ phase }: { phase: SessionPhase }) {
 
 function Faces({ people, status }: { people: PresenceState[]; status: string }) {
   return (
-    <div className={`faces faces--${status}`} title={status === "online" ? "Live, end-to-end encrypted" : status}>
-      {people.slice(0, 5).map((person) => <span key={person.clientId} title={person.name} style={{ "--avatar": person.color } as React.CSSProperties}>{initials(person.name)}</span>)}
-      {people.length > 5 && <span className="faces__more">+{people.length - 5}</span>}
+    <div className={`faces faces--${status}`} aria-label={status === "online" ? "Who's here" : status}>
+      {people.slice(0, 6).map((person) => (
+        <span key={person.clientId} className="face" tabIndex={0}>
+          <Avatar id={person.clientId} name={person.name} size={34} />
+          <span className="face__tip" role="tooltip">{person.name}</span>
+        </span>
+      ))}
+      {people.length > 6 && (
+        <span className="face face--more" tabIndex={0}>
+          +{people.length - 6}
+          <span className="face__tip" role="tooltip">{people.slice(6).map((person) => person.name).join(", ")}</span>
+        </span>
+      )}
     </div>
   );
 }
@@ -269,7 +284,7 @@ function GalleryOverlay({ store, boards, order, owners, spotlight, reactions, is
         return (
           <div key={section.owner} className={`gallery-section ${spotlight === section.owner ? "is-on" : spotlight ? "is-off" : ""}`} style={style}>
             <button className="gallery-section__name" disabled={!isHost} onClick={() => onPick(section.owner)}>
-              <i>{initials(owners[section.owner]?.name ?? "?")}</i>{owners[section.owner]?.name ?? "Someone"}
+              <Avatar id={section.owner} name={owners[section.owner]?.name ?? "Someone"} size={26} />{owners[section.owner]?.name ?? "Someone"}
               {reactionKinds.filter((kind) => counts[kind.id]).map((kind) => <em key={kind.id}>{kind.emoji}{counts[kind.id]}</em>)}
             </button>
           </div>
@@ -423,46 +438,6 @@ function WrapPanel({ session, isHost, onExport, onReopen }: SprintRoomProps & { 
       </div>
       {isHost && <button className="cta wrap-build" onClick={onReopen}><Hammer size={15} /> Back to building</button>}
       <button className="wrap-close" onClick={() => setOpen(false)} aria-label="Hide"><X size={16} /></button>
-    </div>
-  );
-}
-
-/* ---------- The curtain: a full-screen moment when a phase begins ---------- */
-
-const curtainWords: Partial<Record<SessionPhase, string>> = {
-  discuss: "Discussion",
-  vote: "Voting",
-  develop: "Build it",
-  closed: "Done"
-};
-
-export function Curtain({ session }: { session: SessionState }) {
-  const [shown, setShown] = useState<{ key: string; phase: SessionPhase } | null>(null);
-  const seen = useRef<string>("");
-  useEffect(() => {
-    const key = `${session.phase}:${session.phaseStartedAt}`;
-    if (seen.current === key) return;
-    const first = !seen.current;
-    seen.current = key;
-    // Only for a phase that just began, not one replayed when you open or reload the board.
-    if (Date.now() - session.phaseStartedAt > 8000) return;
-    if (first && session.phase === "lobby") return;
-    if (session.phase !== "brainstorm" && !curtainWords[session.phase]) return;
-    setShown({ key, phase: session.phase });
-    const timer = window.setTimeout(() => setShown(null), session.phase === "brainstorm" ? 3900 : 2300);
-    return () => window.clearTimeout(timer);
-  }, [session.phase, session.phaseStartedAt]);
-  if (!shown) return null;
-  const theme = shown.phase === "brainstorm";
-  const text = theme ? (session.theme ?? session.decision.question) : curtainWords[shown.phase] ?? "";
-  return (
-    <div className={`curtain plasma-stage ${theme ? "curtain--theme" : ""}`} key={shown.key} onClick={() => setShown(null)} role="status" aria-live="polite">
-      <Plasma />
-      {theme && <p className="stage-sub curtain__kicker">Theme</p>}
-      <h2 className="stage-title curtain__text">
-        {text.split(/\s+/).filter(Boolean).map((word, index) => <span className="word-mask" key={`${word}-${index}`}><span style={{ "--i": index } as React.CSSProperties}>{word}</span></span>)}
-      </h2>
-      {theme && <span className="curtain__bar" aria-hidden="true" />}
     </div>
   );
 }

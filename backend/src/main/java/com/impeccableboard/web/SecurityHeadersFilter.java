@@ -16,7 +16,7 @@ import java.util.Map;
 public class SecurityHeadersFilter extends HttpFilter {
     static final Map<String, String> HEADERS = Map.of(
             "Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                    + "img-src 'self' blob: data:; font-src 'self'; connect-src 'self' ws: wss:; object-src 'none'; "
+                    + "img-src 'self' blob: data:; font-src 'self'; connect-src 'self' ws: wss: https://libraries.excalidraw.com; object-src 'none'; "
                     + "base-uri 'none'; frame-ancestors 'none'",
             "Referrer-Policy", "no-referrer",
             "X-Content-Type-Options", "nosniff",
