@@ -73,7 +73,9 @@ docker compose up --build
 
 This starts PostgreSQL and WildFly with the app at `http://localhost:8080`. The database connection is set with `DB_URL`, `DB_USER` and `DB_PASSWORD`. Persist the `impeccable-board-db` volume, terminate TLS at a trusted reverse proxy, and back up the database as part of normal operations.
 
-To host it always-on with HTTPS and auto-deploy from `main`, see [deploy/README.md](deploy/README.md).
+### Hosting on Render
+
+`render.yaml` is a Render Blueprint: one free Docker web service plus a free PostgreSQL database in Frankfurt, redeployed on every push to `main`. In Render, choose *New > Blueprint*, pick this repository and apply. WildFly is sized for the free 512 MB instance with `JBOSS_JAVA_SIZING`. Free services sleep after 15 idle minutes (the next visit waits about a minute), and a free database expires 30 days after it is created.
 
 To deploy on an existing WildFly instead, run `backend/wildfly/configure-postgresql.cli` against it once (see the comments in the file), then copy `backend/target/ROOT.war` into `standalone/deployments/`.
 

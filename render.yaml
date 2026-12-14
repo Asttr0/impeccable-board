@@ -1,0 +1,51 @@
+# Render Blueprint: New > Blueprint in the Render dashboard, pick this repo, Apply.
+# One free Docker web service (WildFly) and one free PostgreSQL database.
+# Every push to main rebuilds and redeploys the web service.
+services:
+  - type: web
+    name: impeccable-board
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: commit
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "8080"
+      # Fit WildFly into the free 512 MB instance with low CPU. Measured with
+      # these flags: ~440 MB resident, heap ~80 MB used, metaspace ~150 MB used.
+      - key: JBOSS_JAVA_SIZING
+        value: >-
+          -Xms64m -Xmx192m -XX:MaxMetaspaceSize=200m -XX:ReservedCodeCacheSize=40m
+          -XX:MaxDirectMemorySize=32m -Xss512k -XX:+UseSerialGC
+          -XX:TieredStopAtLevel=1 -XX:CICompilerCount=1 -XX:+ExitOnOutOfMemoryError
+      - key: DB_HOST
+        fromDatabase:
+          name: impeccable-board-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: impeccable-board-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: impeccable-board-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: impeccable-board-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: impeccable-board-db
+          property: password
+
+databases:
+  - name: impeccable-board-db
+    plan: free
+    region: frankfurt
+    databaseName: board
+    user: board
+    ipAllowList: []
