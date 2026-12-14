@@ -53,5 +53,8 @@ if [ ! -f .env ]; then
   echo "==> Wrote .env (SITE_ADDRESS=$SITE_ADDRESS)"
 fi
 
+echo "==> For GitHub secret DEPLOY_KNOWN_HOSTS (pins this server's SSH key):"
+echo "$(curl -fsS https://api.ipify.org) $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+
 echo "==> Building and starting (first build takes a few minutes)"
 sg docker -c "bash deploy/deploy.sh"

@@ -3,6 +3,8 @@ name: Deploy
 # Redeploys the always-on server whenever something lands on main.
 # Needs repository secrets DEPLOY_HOST (server IP), DEPLOY_USER (e.g. ubuntu)
 # and DEPLOY_SSH_KEY (private key whose public half is on the server).
+# Optional DEPLOY_KNOWN_HOSTS (the line setup-vm.sh prints) pins the server's
+# host key; without it the key is trusted on each run via ssh-keyscan.
 on:
   push:
     branches: [main]
@@ -32,10 +34,16 @@ jobs:
           HOST: ${{ secrets.DEPLOY_HOST }}
           USER_NAME: ${{ secrets.DEPLOY_USER }}
           KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          ssh -i ~/.ssh/deploy_key -o ServerAliveInterval=30 "${USER_NAME:-ubuntu}@$HOST" \
+          if [ -n "$KNOWN_HOSTS" ]; then
+            printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::DEPLOY_KNOWN_HOSTS is not set, trusting the host key from ssh-keyscan."
+            ssh-keyscan "$HOST" > ~/.ssh/known_hosts 2>/dev/null
+          fi
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "${USER_NAME:-ubuntu}@$HOST" \
             'bash /opt/impeccable-board/deploy/deploy.sh'

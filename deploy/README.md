@@ -35,6 +35,8 @@ Browser --HTTPS--> Caddy :443 --> WildFly :8080 --> PostgreSQL
    - `DEPLOY_USER`: `ubuntu`
    - `DEPLOY_SSH_KEY`: the whole private key file from step 1, including the
      `BEGIN`/`END` lines
+   - `DEPLOY_KNOWN_HOSTS`: the line the setup script printed under
+     "DEPLOY_KNOWN_HOSTS" (pins the server's identity)
 
    Then run *Actions > Deploy > Run workflow* once to check it.
 
