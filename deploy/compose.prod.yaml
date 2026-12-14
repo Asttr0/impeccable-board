@@ -1,0 +1,32 @@
+# Production overlay for an always-on server (e.g. an Oracle Cloud Always Free VM).
+# Used together with the root compose.yaml:
+#   docker compose -f compose.yaml -f deploy/compose.prod.yaml up -d --build
+# Caddy terminates HTTPS (free Let's Encrypt certificate) and proxies HTTP and
+# WebSocket traffic to WildFly, which is no longer published on the host.
+name: impeccable-board
+
+services:
+  impeccable-board:
+    ports: !reset []
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - impeccable-board
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env, e.g. 1-2-3-4.sslip.io}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

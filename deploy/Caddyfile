@@ -1,0 +1,6 @@
+# SITE_ADDRESS is a hostname that points at this server, e.g. 1-2-3-4.sslip.io
+# or myboard.duckdns.org. Caddy gets and renews its HTTPS certificate itself.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy impeccable-board:8080
+}

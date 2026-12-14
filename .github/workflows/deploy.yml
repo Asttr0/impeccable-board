@@ -1,0 +1,41 @@
+name: Deploy
+
+# Redeploys the always-on server whenever something lands on main.
+# Needs repository secrets DEPLOY_HOST (server IP), DEPLOY_USER (e.g. ubuntu)
+# and DEPLOY_SSH_KEY (private key whose public half is on the server).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check secrets
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          if [ -z "$HOST" ]; then
+            echo "::warning::DEPLOY_HOST is not set, skipping deploy. See deploy/README.md."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Deploy over SSH
+        if: env.SKIP != '1'
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER_NAME: ${{ secrets.DEPLOY_USER }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/deploy_key -o ServerAliveInterval=30 "${USER_NAME:-ubuntu}@$HOST" \
+            'bash /opt/impeccable-board/deploy/deploy.sh'

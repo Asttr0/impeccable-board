@@ -27,7 +27,8 @@ USER jboss
 COPY --chown=jboss:jboss backend/wildfly/configure-postgresql.cli /tmp/
 RUN /opt/jboss/wildfly/bin/jboss-cli.sh --file=/tmp/configure-postgresql.cli -Djdbc.jar=/tmp/postgresql.jar \
     && rm -rf /opt/jboss/wildfly/standalone/configuration/standalone_xml_history \
-              /opt/jboss/wildfly/standalone/data /opt/jboss/wildfly/standalone/log
+              /opt/jboss/wildfly/standalone/log
+# Keep standalone/data: its content repository holds the deployed PostgreSQL driver.
 COPY --from=war --chown=jboss:jboss /app/backend/target/ROOT.war /opt/jboss/wildfly/standalone/deployments/
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=40s CMD curl -fs http://127.0.0.1:8080/api/health || exit 1
