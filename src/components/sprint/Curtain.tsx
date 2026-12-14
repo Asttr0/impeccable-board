@@ -18,13 +18,15 @@ const words: Partial<Record<SessionPhase, string>> = {
   vote: "Voting",
   develop: "Build it",
   prototype: "Build it",
-  closed: "Done"
+  closed: "Done",
+  outline: "Outline",
+  build: "Build"
 };
 
 /** How long the circle takes to cover, how long the words stay, and how long the reveal takes (ms). */
 export const COVER_MS = 520;
 const OPEN_MS = 1180; // 280ms for the words to leave, then 900ms for the hole
-const HOLD_MS: Partial<Record<CurtainKind, number>> = { brainstorm: 2300, enter: 900 };
+const HOLD_MS: Partial<Record<CurtainKind, number>> = { brainstorm: 2300, research: 2300, enter: 900 };
 
 function reducedMotion(): boolean {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -33,6 +35,9 @@ function reducedMotion(): boolean {
 export function curtainFor(kind: CurtainKind, session: SessionState | null, name = ""): { text: string; sub?: string } | null {
   if (kind === "enter") return { text: name ? `Hi, ${name}` : "Welcome" };
   if (kind === "brainstorm") return { text: session?.theme || session?.decision.question || "Brainstorm", sub: "Theme" };
+  // Presentation: the topic is revealed when research starts.
+  if (kind === "research") return { text: session?.decision.question || "Research", sub: session?.talkMinutes ? `Topic · ${session.talkMinutes} minute talk` : "Topic" };
+  if (kind === "closed" && session?.mode === "presentation") return { text: "Wrap-up" };
   const text = words[kind];
   return text ? { text } : null;
 }
@@ -81,7 +86,7 @@ export function usePhaseCurtain(session: SessionState | null, enabled: boolean) 
 
 export function Curtain({ curtain }: { curtain: CurtainState | null }) {
   if (!curtain) return null;
-  const theme = curtain.kind === "brainstorm";
+  const theme = curtain.kind === "brainstorm" || curtain.kind === "research";
   return (
     <div className={`curtain plasma-stage ${theme ? "curtain--theme" : ""} ${curtain.stage === "open" ? "is-open" : ""}`} key={curtain.key} role="status" aria-live="polite">
       <Plasma />

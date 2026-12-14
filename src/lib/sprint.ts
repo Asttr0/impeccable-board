@@ -32,7 +32,7 @@ export function sessionMode(session: SessionState | null | undefined): SessionMo
  * the top bar with phases. (The classic four-step notebook is the only one that doesn't.)
  */
 export function isStaged(mode: SessionMode | null | undefined): boolean {
-  return mode === "hackathon" || mode === "notebook";
+  return mode === "hackathon" || mode === "notebook" || mode === "presentation";
 }
 
 export function nextSprintPhase(current: SessionPhase): SessionPhase | null {
@@ -45,9 +45,16 @@ export function nextSprintPhase(current: SessionPhase): SessionPhase | null {
 }
 
 /** Which board the canvas shows: your own private one, everyone's side by side, or the shared one. */
-export type CanvasBinding = "own" | "gallery" | "main" | "archive";
+export type CanvasBinding = "own" | "gallery" | "main" | "archive" | "deck";
 
 export function canvasBinding(mode: SessionMode, phase: SessionPhase): CanvasBinding {
+  if (mode === "presentation") {
+    // Research and build happen on your own board; the outline is shared; the wrap-up is the deck.
+    if (phase === "lobby" || phase === "research" || phase === "build") return "own";
+    if (phase === "outline") return "main";
+    if (phase === "closed") return "deck";
+    return "main";
+  }
   if (mode !== "hackathon") return "main";
   if (phase === "lobby" || phase === "brainstorm") return "own";
   if (phase === "discuss" || phase === "vote") return "gallery";
