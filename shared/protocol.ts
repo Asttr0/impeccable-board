@@ -12,7 +12,11 @@ export type SessionPhase =
   | "discuss"
   | "vote"
   | "develop"
-  | "prototype";
+  | "prototype"
+  // Class presentation (Brief is the lobby, Wrap-up is "closed")
+  | "research"
+  | "outline"
+  | "build";
 
 /** The three kinds of session a host can start. */
 export type SessionMode = "hackathon" | "presentation" | "notebook";
@@ -121,6 +125,24 @@ export interface SessionState {
   options?: SprintOption[];
   /** Hackathon: the board (member id) or option id the group chose to build. */
   winner?: string;
+  /** Presentation: how long the talk is, in minutes. */
+  talkMinutes?: number;
+  /** Presentation: the storyline, in order (intro, sections, conclusion). */
+  sections?: PresentationSection[];
+}
+
+/** Presentation: one part of the talk. Who presents it is a ClaimMessage. */
+export interface PresentationSection {
+  id: string;
+  title: string;
+}
+
+/** Presentation: someone takes (or gives back) a section of the talk. Sent on the session channel. */
+export interface ClaimMessage {
+  type: "claim";
+  section: string;
+  member: string;
+  claim: boolean;
 }
 
 /**

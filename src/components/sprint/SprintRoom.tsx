@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Archive, ArrowLeft, ArrowRight, Check, Crown, Download, EyeOff, FileCode2, FileJson, FileText, Hammer, Home, Image as ImageIcon, Lightbulb, LockKeyhole, MessagesSquare, Plus, Rocket, Sparkles, Timer, Vote, X, type LucideIcon } from "lucide-react";
+import { Archive, BookOpen, ClipboardList, ListTree, Mic, Presentation, ArrowLeft, ArrowRight, Check, Crown, Download, EyeOff, FileCode2, FileJson, FileText, Hammer, Home, Image as ImageIcon, Lightbulb, LockKeyhole, MessagesSquare, Plus, Rocket, Sparkles, Timer, Vote, X, type LucideIcon } from "lucide-react";
 import type { PresenceState, ReactionKind, RoomRole, SessionPhase, SessionState } from "../../../shared/protocol";
 import { highlighterColors } from "../../lib/notes";
 import { reactionCounts, reactionKinds, type ReactionState } from "../../lib/reactions";
@@ -10,6 +10,8 @@ import {
 import { useView, type ViewStore } from "../room/viewStore";
 import { Plasma } from "./Plasma";
 import { Avatar } from "./Avatar";
+import { BriefLobby, BuildSide, DeckOverlay, DeckPanel, OutlineSide } from "./PresentationParts";
+import { presentationPhases, type ClaimState } from "../../lib/presentation";
 
 export interface SprintRoomProps {
   session: SessionState;
@@ -45,9 +47,18 @@ export interface SprintRoomProps {
   onArchive: (owner: string | null) => void;
   onReopen: () => void;
   onExport: (kind: ExportKind) => void;
+  /** Presentation: who presents each part, and the host's edits to the brief and storyline. */
+  claims: ClaimState;
+  onClaim: (section: string, claim: boolean) => void;
+  onBrief: (patch: Partial<Pick<SessionState, "talkMinutes" | "deadline">>) => void;
+  onSectionRename: (id: string, title: string) => void;
+  onSectionAdd: () => void;
+  onSectionRemove: (id: string) => void;
+  onAddSlide: (section: string) => void;
+  onFocusSlide: (id: string) => void;
 }
 
-export type ExportKind = "png" | "svg" | "excalidraw" | "json" | "markdown";
+export type ExportKind = "png" | "svg" | "excalidraw" | "json" | "markdown" | "slides";
 
 const hostAction: Partial<Record<SessionPhase, string>> = {
   brainstorm: "End brainstorm",
@@ -56,31 +67,41 @@ const hostAction: Partial<Record<SessionPhase, string>> = {
   prototype: "Wrap up"
 };
 
+const presentationAction: Partial<Record<SessionPhase, string>> = {
+  research: "Start the outline",
+  outline: "Start building",
+  build: "Wrap up"
+};
+
 export function SprintRoom(props: SprintRoomProps) {
   const { session, role, binding } = props;
   const isHost = role === "facilitator";
   const hackathon = session.mode === "hackathon";
+  const presentation = session.mode === "presentation";
   const phase = session.phase;
 
-  if (hackathon && phase === "lobby") {
+  if ((hackathon || presentation) && phase === "lobby") {
     return (
-      <main className="sprint-shell sprint-shell--lobby">
-        <SprintLobby {...props} />
+      <main className={`sprint-shell sprint-shell--lobby mode-${session.mode ?? "hackathon"}`}>
+        {presentation ? <BriefLobby {...props} /> : <SprintLobby {...props} />}
       </main>
     );
   }
 
   const order = presentableBoards(props.boards, props.owners);
-  const action = isHost && hackathon ? hostAction[phase] : undefined;
+  const action = !isHost ? undefined : hackathon ? hostAction[phase] : presentation ? presentationAction[phase] : undefined;
+  const side = binding === "own" || (presentation && phase === "outline");
+  const timed = hackathon ? phase === "brainstorm" || phase === "develop" || phase === "prototype" : presentation && (phase === "research" || phase === "build");
   return (
-    <main className={`sprint-shell is-${phase}`}>
+    <main className={`sprint-shell is-${phase} mode-${session.mode ?? "hackathon"}`}>
       <header className="sprint-bar">
         <span className="sprint-bar__mark" aria-hidden="true"><Sparkles size={16} /></span>
         <strong className="sprint-bar__name" title={session.decision.question}>{session.decision.question}</strong>
         {hackathon && <Stepper phase={phase} />}
+        {presentation && <Stepper phase={phase} steps={presentationPhases} />}
         <div className="sprint-bar__end">
           {hackathon && isHost && (phase === "develop" || phase === "prototype" || phase === "closed") && <ArchiveDock {...props} order={order} />}
-          {hackathon && (phase === "brainstorm" || phase === "develop" || phase === "prototype") && <Countdown endsAt={session.timerEndsAt} canControl={isHost} onSet={props.onTimer} />}
+          {timed && <Countdown endsAt={session.timerEndsAt} canControl={isHost} onSet={props.onTimer} />}
           <Faces people={props.people} status={props.status} />
           {phase === "closed" && (
             <a className="glint glint--ink glint--small sprint-home" href="/" title="Back to the start page">
@@ -97,12 +118,14 @@ export function SprintRoom(props: SprintRoomProps) {
         </div>
       </header>
 
-      <div className={`sprint-stage ${binding === "own" ? "has-side" : ""}`}>
+      <div className={`sprint-stage ${side ? "has-side" : ""}`}>
         <section className="sprint-canvas" aria-label="Board">
           {props.canvas}
           {binding !== "gallery" && phase !== "closed" && props.dock}
           {props.cursors}
           {hackathon && binding === "own" && session.theme && <div className="theme-tag" key={session.theme}><Sparkles size={15} aria-hidden="true" /><b>{session.theme}</b></div>}
+          {presentation && phase !== "closed" && <div className="theme-tag" key="topic"><Presentation size={15} aria-hidden="true" /><b>{session.decision.question}</b></div>}
+          {binding === "deck" && <DeckOverlay store={props.store} boards={props.boards} session={session} claims={props.claims} owners={props.owners} />}
           {hackathon && binding === "main" && session.winner && <WinnerTag session={session} boards={props.boards} owners={props.owners} />}
           {hackathon && isHost && props.archiveOwner && <ArchiveBanner {...props} />}
           {binding === "gallery" && <GalleryOverlay store={props.store} boards={props.boards} order={order} owners={props.owners} spotlight={session.spotlight} reactions={props.reactions} isHost={isHost && phase === "discuss"} onPick={props.onSpotlight} />}
@@ -111,11 +134,15 @@ export function SprintRoom(props: SprintRoomProps) {
             {props.floaters.map((item) => <span key={item.id} style={{ left: `${item.x}%` }}>{item.emoji}</span>)}
           </div>
         </section>
-        {binding === "own" && <IdeaSide {...props} />}
+        {binding === "own" && !presentation && <IdeaSide {...props} />}
+        {presentation && phase === "research" && <IdeaSide {...props} labels={KEY_POINTS} />}
+        {presentation && phase === "outline" && <OutlineSide {...props} />}
+        {presentation && phase === "build" && <BuildSide {...props} />}
       </div>
 
       {phase === "vote" && <VoteSheet {...props} order={order} isHost={isHost} />}
       {phase === "closed" && hackathon && binding !== "archive" && <WrapPanel {...props} isHost={isHost} />}
+      {phase === "closed" && presentation && <DeckPanel {...props} />}
     </main>
   );
 }
@@ -157,15 +184,19 @@ function SprintLobby({ session, role, people, status, onStart }: SprintRoomProps
 
 /* ---------- Header pieces ---------- */
 
-const stepIcons: Partial<Record<SessionPhase, LucideIcon>> = { brainstorm: Lightbulb, discuss: MessagesSquare, vote: Vote, develop: Rocket };
+const stepIcons: Partial<Record<SessionPhase, LucideIcon>> = {
+  brainstorm: Lightbulb, discuss: MessagesSquare, vote: Vote, develop: Rocket,
+  lobby: ClipboardList, research: BookOpen, outline: ListTree, build: Presentation, closed: Mic
+};
 
 /** The phases, centred in the top bar: each keeps its own icon and name; the current one moves a little. */
-function Stepper({ phase }: { phase: SessionPhase }) {
+function Stepper({ phase, steps = sprintPhases }: { phase: SessionPhase; steps?: Array<{ id: SessionPhase; label: string }> }) {
   const current = phase === "prototype" ? "develop" : phase;
-  const active = current === "closed" ? sprintPhases.length : sprintPhases.findIndex((item) => item.id === current);
+  const found = steps.findIndex((item) => item.id === current);
+  const active = found >= 0 ? found : current === "closed" ? steps.length : 0;
   return (
-    <ol className="stepper" aria-label="Sprint phases">
-      {sprintPhases.map((item, index) => {
+    <ol className="stepper" aria-label="Phases">
+      {steps.map((item, index) => {
         const Icon = stepIcons[item.id] ?? Sparkles;
         const state = index === active ? "is-active" : index < active ? "is-done" : "is-next";
         return (
@@ -235,10 +266,14 @@ function Countdown({ endsAt, canControl, onSet }: { endsAt?: number; canControl:
 
 /* ---------- Brainstorm: your ideas, listed beside your private board ---------- */
 
-function IdeaSide({ boards, me, onAddIdea, onRemoveIdea, onFocusIdea, role, session }: SprintRoomProps) {
+interface SideLabels { title: string; placeholder: string; add: string; remove: string; lock: string }
+const IDEAS: SideLabels = { title: "Your ideas", placeholder: "New idea", add: "Add to board", remove: "Remove idea", lock: "Only you see this board" };
+const KEY_POINTS: SideLabels = { title: "Key points", placeholder: "A fact, a source, a quote", add: "Add to board", remove: "Remove key point", lock: "Only you see this board until the outline" };
+
+function IdeaSide({ boards, me, onAddIdea, onRemoveIdea, onFocusIdea, role, session, labels = IDEAS }: SprintRoomProps & { labels?: SideLabels }) {
   const ideas = boardIdeas(boards[me]);
   const [draft, setDraft] = useState("");
-  const locked = role === "viewer" || session.phase !== "brainstorm";
+  const locked = role === "viewer" || (session.phase !== "brainstorm" && session.phase !== "research");
   const fill = highlighterColors[ideas.length % 4].fill;
   function add() {
     const text = draft.trim();
@@ -247,24 +282,24 @@ function IdeaSide({ boards, me, onAddIdea, onRemoveIdea, onFocusIdea, role, sess
     setDraft("");
   }
   return (
-    <aside className="idea-side" aria-label="Your ideas">
-      <header><i aria-hidden="true"><Lightbulb size={18} /></i><h2>Your ideas</h2><span key={ideas.length}>{ideas.length}</span></header>
+    <aside className="idea-side" aria-label={labels.title}>
+      <header><i aria-hidden="true">{labels === IDEAS ? <Lightbulb size={18} /> : <BookOpen size={18} />}</i><h2>{labels.title}</h2><span key={ideas.length}>{ideas.length}</span></header>
       {!locked && (
         <form className="idea-pad" style={{ "--note": fill } as React.CSSProperties} onSubmit={(event) => { event.preventDefault(); add(); }}>
-          <textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="New idea" maxLength={200} rows={2}
-            onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); add(); } }} aria-label="New idea" />
-          <button type="submit" disabled={!draft.trim()} aria-label="Add to board"><Plus size={18} /></button>
+          <textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={labels.placeholder} maxLength={200} rows={2}
+            onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); add(); } }} aria-label={labels.placeholder} />
+          <button type="submit" disabled={!draft.trim()} aria-label={labels.add}><Plus size={18} /></button>
         </form>
       )}
       <ol className="idea-stack">
         {ideas.map((idea, index) => (
           <li key={idea.id} style={{ "--note": idea.fill || highlighterColors[0].fill, "--tilt": `${index % 2 ? 1 : -1}deg` } as React.CSSProperties}>
             <button className="idea-stack__text" onClick={() => onFocusIdea(idea.id)}>{idea.text}</button>
-            {!locked && <button className="idea-stack__x" onClick={() => onRemoveIdea(idea.id)} aria-label="Remove idea"><X size={13} /></button>}
+            {!locked && <button className="idea-stack__x" onClick={() => onRemoveIdea(idea.id)} aria-label={labels.remove}><X size={13} /></button>}
           </li>
         ))}
       </ol>
-      <p className="idea-side__lock"><EyeOff size={15} aria-hidden="true" />Only you see this board</p>
+      <p className="idea-side__lock"><EyeOff size={15} aria-hidden="true" />{labels.lock}</p>
     </aside>
   );
 }
