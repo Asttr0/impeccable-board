@@ -23,7 +23,7 @@ ever handles ciphertext.
 
 | URL | View | What it does |
 | --- | --- | --- |
-| `/` | `index.xhtml` | Start a notebook: kit picker and editor, kit JSON import/export, expiry. The topic field has no `name`, so it is never posted |
+| `/` | `index.xhtml` | Landing hero (`HeroBean`, `css/hero.css`, `js/hero.js`, `js/splash-gate.js`) and the start form: kit picker and editor, kit JSON import/export, expiry. The topic field has no `name`, so it is never posted |
 | `/ready.xhtml` | `ready.xhtml` | Share links, shown once (Faces Flash). `resources/js/ready.js` adds the browser-made key after `#` |
 | `/kits` | `kits.xhtml` | Built-in project kits |
 | `/privacy` | `privacy.xhtml` | Live counts of what the server stores, and what it can't see |
