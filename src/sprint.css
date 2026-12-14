@@ -370,3 +370,14 @@ input.pres-row__title:hover, input.pres-row__title:focus { outline: none; border
 .deck-order b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-order em { font-style: normal; color: #d6d8ea; }
 .deck-order small { font-size: 12px; color: #a9abc4; }
+
+/* ---------- Notebook: one blank shared page, in ember and cream ---------- */
+.sprint-shell.mode-notebook { --pen: #f25c3b; }
+.blank-hint { position: absolute; left: 50%; top: 50%; z-index: 4; display: grid; justify-items: center; gap: 18px; text-align: center; pointer-events: none; transform: translate(-50%, -50%); animation: fade 600ms ease 200ms both; }
+.blank-hint__title { font-family: var(--bar-font); font-size: clamp(34px, 4vw, 52px); font-weight: 700; font-style: italic; color: var(--ink); line-height: 1; }
+.blank-hint ul { margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; list-style: none; }
+.blank-hint li { min-height: 40px; padding: 0 16px 0 12px; display: inline-flex; align-items: center; gap: 8px; font-family: var(--bar-font); font-size: 17px; font-weight: 600; color: var(--ink-soft); background: var(--paper); border: 1.5px solid rgba(43,45,66,.2); border-radius: 999px; animation: pop 600ms var(--rise) both; animation-delay: calc(400ms + var(--i) * 90ms); }
+.blank-hint li svg { color: var(--pen); }
+.export-list { width: 220px; }
+.export-list button { display: flex !important; align-items: center; gap: 10px; }
+.export-list svg { flex: none; color: var(--pen); }

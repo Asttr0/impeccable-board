@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Archive, BookOpen, ClipboardList, ListTree, Mic, Presentation, ArrowLeft, ArrowRight, Check, Crown, Download, EyeOff, FileCode2, FileJson, FileText, Hammer, Home, Image as ImageIcon, Lightbulb, LockKeyhole, MessagesSquare, Plus, Rocket, Sparkles, Timer, Vote, X, type LucideIcon } from "lucide-react";
+import { Archive, BookOpen, ClipboardList, ListTree, Mic, Presentation, ImagePlus, PenLine, StickyNote, UsersRound, ArrowLeft, ArrowRight, Check, Crown, Download, EyeOff, FileCode2, FileJson, FileText, Hammer, Home, Image as ImageIcon, Lightbulb, LockKeyhole, MessagesSquare, Plus, Rocket, Sparkles, Timer, Vote, X, type LucideIcon } from "lucide-react";
 import type { PresenceState, ReactionKind, RoomRole, SessionPhase, SessionState } from "../../../shared/protocol";
 import { highlighterColors } from "../../lib/notes";
 import { reactionCounts, reactionKinds, type ReactionState } from "../../lib/reactions";
@@ -56,6 +56,8 @@ export interface SprintRoomProps {
   onSectionRemove: (id: string) => void;
   onAddSlide: (section: string) => void;
   onFocusSlide: (id: string) => void;
+  /** Notebook: nothing on the shared board yet. */
+  sceneEmpty?: boolean;
 }
 
 export type ExportKind = "png" | "svg" | "excalidraw" | "json" | "markdown" | "slides";
@@ -78,6 +80,7 @@ export function SprintRoom(props: SprintRoomProps) {
   const isHost = role === "facilitator";
   const hackathon = session.mode === "hackathon";
   const presentation = session.mode === "presentation";
+  const notebook = session.mode === "notebook";
   const phase = session.phase;
 
   if ((hackathon || presentation) && phase === "lobby") {
@@ -103,6 +106,7 @@ export function SprintRoom(props: SprintRoomProps) {
           {hackathon && isHost && (phase === "develop" || phase === "prototype" || phase === "closed") && <ArchiveDock {...props} order={order} />}
           {timed && <Countdown endsAt={session.timerEndsAt} canControl={isHost} onSet={props.onTimer} />}
           <Faces people={props.people} status={props.status} />
+          {notebook && <ExportMenu onExport={props.onExport} />}
           {phase === "closed" && (
             <a className="glint glint--ink glint--small sprint-home" href="/" title="Back to the start page">
               <span className="sprint-cta__label">Start over</span>
@@ -123,6 +127,7 @@ export function SprintRoom(props: SprintRoomProps) {
           {props.canvas}
           {binding !== "gallery" && phase !== "closed" && props.dock}
           {props.cursors}
+          {notebook && props.sceneEmpty && <BlankHint />}
           {hackathon && binding === "own" && session.theme && <div className="theme-tag" key={session.theme}><Sparkles size={15} aria-hidden="true" /><b>{session.theme}</b></div>}
           {presentation && phase !== "closed" && <div className="theme-tag" key="topic"><Presentation size={15} aria-hidden="true" /><b>{session.decision.question}</b></div>}
           {binding === "deck" && <DeckOverlay store={props.store} boards={props.boards} session={session} claims={props.claims} owners={props.owners} />}
@@ -460,6 +465,45 @@ function ArchiveBanner({ owners, archiveOwner, onArchive }: SprintRoomProps) {
       <Archive size={15} aria-hidden="true" />
       <span>{owners[archiveOwner]?.name ?? "Someone"}'s brainstorm board · read-only</span>
       <button className="cta" onClick={() => onArchive(null)}>Back to the shared board</button>
+    </div>
+  );
+}
+
+/* ---------- Notebook: a blank page, and a way to take it with you ---------- */
+
+function BlankHint() {
+  const items: Array<{ icon: ReactNode; label: string }> = [
+    { icon: <PenLine size={18} />, label: "Draw" },
+    { icon: <StickyNote size={18} />, label: "Write notes" },
+    { icon: <ImagePlus size={18} />, label: "Drop images" },
+    { icon: <UsersRound size={18} />, label: "Together, live" }
+  ];
+  return (
+    <div className="blank-hint" aria-hidden="true">
+      <b className="blank-hint__title"><span className="word-mask"><span>A blank page.</span></span></b>
+      <ul>{items.map((item, index) => <li key={item.label} style={{ "--i": index } as React.CSSProperties}>{item.icon}{item.label}</li>)}</ul>
+    </div>
+  );
+}
+
+function ExportMenu({ onExport }: { onExport: (kind: ExportKind) => void }) {
+  const [open, setOpen] = useState(false);
+  const items: Array<{ kind: ExportKind; label: string; icon: ReactNode }> = [
+    { kind: "png", label: "PNG image", icon: <ImageIcon size={15} /> },
+    { kind: "svg", label: "SVG image", icon: <ImageIcon size={15} /> },
+    { kind: "markdown", label: "Text (.md)", icon: <FileText size={15} /> },
+    { kind: "excalidraw", label: "Excalidraw file", icon: <FileCode2 size={15} /> }
+  ];
+  return (
+    <div className="archive-dock">
+      <button className="bar-pill archive-toggle" onClick={() => setOpen((value) => !value)} aria-expanded={open} title="Export">
+        <Download size={15} aria-hidden="true" /><span className="archive-toggle__label">Export</span>
+      </button>
+      {open && (
+        <ul className="archive-list export-list" aria-label="Export">
+          {items.map((item) => <li key={item.kind}><button onClick={() => { onExport(item.kind); setOpen(false); }}>{item.icon}<b>{item.label}</b></button></li>)}
+        </ul>
+      )}
     </div>
   );
 }
