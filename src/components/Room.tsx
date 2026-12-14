@@ -831,7 +831,7 @@ export function Room({ roomId }: { roomId: string }) {
       <>
         <LobbyGate name={name} setName={setName} join={join} status={status} error={error}
           title={session?.decision.question ?? draftTitle} mode={session?.recipe?.name ?? (draftMode || "Session")} />
-        <Curtain curtain={curtain} />
+        <Curtain key="curtain" curtain={curtain} />
       </>
     );
   }
@@ -889,7 +889,7 @@ export function Room({ roomId }: { roomId: string }) {
     return (
       <>
         <main className="lobby-stage plasma-stage" aria-busy="true"><Plasma /></main>
-        <Curtain curtain={curtain} />
+        <Curtain key="curtain" curtain={curtain} />
       </>
     );
   }
@@ -938,7 +938,7 @@ export function Room({ roomId }: { roomId: string }) {
         {spark && sparkDeck && <div className="sprint-spark"><SparkCard spark={spark} kinds={sparkDeck.kinds} onShuffle={() => shakeSpark()} onClose={() => setSpark(null)}
           onPin={sprintLocked ? undefined : () => { placeNote(spark.text, "#ffffff"); setSpark(null); }} /></div>}
         {error && <div className="error-toast" role="alert">{error}<button onClick={() => setError("")} aria-label="Dismiss error"><X size={16} /></button></div>}
-        <Curtain curtain={curtain} />
+        <Curtain key="curtain" curtain={curtain} />
         <p className="sr-only" aria-live="polite">Phase: {activeSession.phase}. Connection: {status}.</p>
       </>
     );
