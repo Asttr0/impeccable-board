@@ -31,9 +31,12 @@ export function nextPhase(current: SessionPhase): SessionPhase | null {
   return index >= 0 && index < phases.length - 1 ? phases[index + 1].id : current === "commit" ? "closed" : null;
 }
 
-/** Rooms created before voting was removed may still replay a "vote" phase. Treat it as grouping. */
+/**
+ * Rooms created before voting was removed may still replay a "vote" phase. Treat it as grouping.
+ * The hackathon sprint has its own voting phase, so leave that one alone.
+ */
 export function normalizeSession(state: SessionState): SessionState {
-  const phase = (state.phase as string) === "vote" ? "cluster" : state.phase;
+  const phase = state.phase === "vote" && state.mode !== "hackathon" && state.recipe?.id !== "hackathon-sprint" ? "cluster" : state.phase;
   return phase === state.phase ? state : { ...state, phase };
 }
 

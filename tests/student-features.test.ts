@@ -116,7 +116,7 @@ describe("project exports", () => {
 
   it("writes the brief with the kit's own labels", () => {
     const brief = decisionMarkdown(session, ["Noor", "Sam"]);
-    expect(brief).toContain("## Our topic\nA campus food-waste map");
+    expect(brief).toContain("## What we're building\nA campus food-waste map");
     expect(brief).toContain("**Due:** 2027-01-15");
     expect(brief).toContain("**Team:** Noor, Sam");
   });

@@ -1,0 +1,60 @@
+/* "Invite the team": the share links, centred on the plasma (assets/plasma.css). */
+.ready-page { min-height: 100vh; padding: 0 0 60px; display: flex; flex-direction: column; }
+/* The nav sits on a dark band so its links stay readable over the moving background. */
+.ready-page::after { content: ""; position: absolute; inset: 0 0 auto; z-index: -1; height: 150px; pointer-events: none; background: linear-gradient(rgba(5, 5, 10, .9), rgba(5, 5, 10, .55) 55%, transparent); }
+.ready-page .landing__nav { position: relative; z-index: 2; width: 100%; margin: 0 auto; color: #fff; }
+.ready-page .nav-link { color: #fff; opacity: .88; text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 14px rgba(0, 0, 0, .8); transition: opacity 200ms; }
+.ready-page .nav-link:hover { opacity: 1; text-decoration: underline 2px #f49d37; text-underline-offset: 5px; }
+.ready-page .ink-pill { color: #fff; background: rgba(9, 9, 14, .75); border-color: rgba(255, 255, 255, .7); }
+.ready-page .brand { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.ready-sheet { --rise: cubic-bezier(.2, .9, .1, 1);
+  width: min(640px, calc(100% - 40px)); margin: auto; padding: 4vh 0; display: flex; flex-direction: column; align-items: center; gap: 34px; }
+.ready-title { font-size: clamp(48px, 7.6vw, 104px); }
+.ready-mask { display: inline-block; overflow: hidden; padding: .06em .02em 0; margin-bottom: -.06em; vertical-align: top; }
+.ready-mask > span { display: inline-block; animation: ready-rise 1s var(--rise) calc(.1s + var(--i, 0) * 90ms) both; }
+.ready-links { width: 100%; display: grid; gap: 12px; }
+.ready-link { min-height: 72px; padding: 12px 12px 12px 14px; display: grid; grid-template-columns: 42px 1fr auto; align-items: center; gap: 14px; border-radius: 20px; animation: ready-in 700ms var(--rise) both; transition: transform 300ms var(--rise), border-color 300ms; }
+.ready-link:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, .3); }
+.ready-link:nth-child(1) { animation-delay: .35s; } .ready-link:nth-child(2) { animation-delay: .45s; } .ready-link:nth-child(3) { animation-delay: .55s; }
+.ready-link i { width: 42px; height: 42px; display: grid; place-items: center; color: #fff; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); border-radius: 50%; }
+.ready-link--main { background: rgba(255, 255, 255, .92); color: #14162a; border-color: #fff; }
+.ready-link--main i { color: #fff; background: radial-gradient(circle at 35% 30%, #f0684d, #c3341d 70%); border: 0; }
+.ready-link div { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.ready-link strong { font-size: 16px; font-weight: 850; }
+.ready-link div span { font-size: 13px; opacity: .8; }
+.ready-link button { min-height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 999px; font-size: 13px; font-weight: 750; transition: color 300ms, background 300ms; }
+.ready-link button:hover { color: #14162a; background: #fff; border-color: #fff; }
+.ready-link--main button:hover { color: #fff; background: #14162a; border-color: #14162a; }
+.ready-foot { animation: ready-in 700ms var(--rise) .7s both; }
+.ready-cta { min-height: 60px; padding-left: 30px; font-size: 18px; }
+.ready-cta .glint__disc { width: 44px; height: 44px; }
+.ready-sheet .no-js { color: #ffd3c8; }
+.ready-page .is-hidden { display: none !important; }
+/* Shown only when this tab never made the links (a fresh tab, or an old bookmark). */
+.ready-missing { width: min(520px, calc(100% - 40px)); margin: auto; padding: 40px 34px 34px; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; color: #fff; border-radius: 28px; animation: ready-in 700ms cubic-bezier(.2, .9, .1, 1) both; }
+.ready-missing > svg { color: #f49d37; }
+.ready-missing .stage-title { margin: 0; font-size: clamp(38px, 6vw, 60px); }
+.ready-missing p { max-width: 400px; margin: 0 0 8px; color: rgba(255, 255, 255, .86); line-height: 1.55; }
+@keyframes ready-rise { from { transform: translateY(108%); } }
+@keyframes ready-in { from { opacity: 0; transform: translateY(18px); } }
+@media (max-width: 560px) {
+  .ready-link { grid-template-columns: 1fr auto; }
+  .ready-link i { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ready-mask > span, .ready-link, .ready-foot, .ready-missing { animation: none; }
+}
+
+/* Copy + QR buttons, and the QR dialog */
+.ready-actions { display: inline-flex; align-items: center; gap: 8px; }
+.ready-link .ready-qr { width: 40px; padding: 0; justify-content: center; }
+.qr-dialog { width: min(360px, calc(100% - 40px)); padding: 26px 26px 22px; color: #14162a; text-align: center; background: #fff; border: 0; border-radius: 26px; box-shadow: 0 40px 100px -30px rgba(0, 0, 0, .8); }
+.qr-dialog[open] { animation: qr-in 420ms cubic-bezier(.22, 1, .36, 1) both; }
+.qr-dialog::backdrop { background: rgba(5, 5, 10, .7); }
+.qr-dialog h2 { margin: 0 0 14px; font-size: 22px; font-weight: 850; letter-spacing: -.01em; }
+.qr-dialog__code { padding: 10px; background: #fff; border: 1px solid #e3e5ee; border-radius: 16px; }
+.qr-dialog__code svg { display: block; width: 100%; height: auto; }
+.qr-dialog p { margin: 14px 0 16px; font-size: 14px; color: #4b4e68; }
+.qr-dialog form { margin: 0; }
+.qr-dialog .glint { border-color: #d5d9e4; }
+@keyframes qr-in { from { opacity: 0; transform: translateY(16px) scale(.96); } }

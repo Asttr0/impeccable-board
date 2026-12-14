@@ -34,7 +34,7 @@ export interface DrawerProps {
   openSpark: () => void;
 }
 
-const titles: Record<SessionPhase, [string, string]> = {
+const titles: Partial<Record<SessionPhase, [string, string]>> = {
   lobby: ["Warm up", "Wait for everyone, then the host starts the solo brainstorm."],
   "private-input": ["Brainstorm solo", "Write without peeking at anyone else. These notes stay on your device until you share them."],
   reveal: ["Share your ideas", "Pick which notes go on the board. Anything you don't share stays private."],
@@ -45,8 +45,8 @@ const titles: Record<SessionPhase, [string, string]> = {
 
 export function Drawer(props: DrawerProps) {
   const { session } = props;
-  const [title, fallback] = titles[session.phase];
-  const guidance = session.recipe && session.phase !== "lobby" && session.phase !== "closed" ? session.recipe.phaseGuidance[session.phase] : fallback;
+  const [title, fallback] = titles[session.phase] ?? titles.cluster!;
+  const guidance = (session.recipe?.phaseGuidance as Partial<Record<SessionPhase, string>> | undefined)?.[session.phase] ?? fallback;
   return (
     <aside className={`notebook-drawer phase-${session.phase}`} aria-label="Session notebook">
       <div className="drawer-heading">

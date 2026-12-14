@@ -14,7 +14,9 @@
   <ui:define name="title">Notebook — Impeccable Board</ui:define>
   <ui:define name="head">
     <ui:fragment rendered="#{notebook.found}">
-      <link rel="stylesheet" href="#{request.contextPath}/assets/room.css"/>
+      <!-- Transition screens: plasma background and glint buttons (src/stage.css). -->
+      <link rel="stylesheet" href="#{request.contextPath}/assets/plasma.css?v=#{build.stamp}"/>
+      <link rel="stylesheet" href="#{request.contextPath}/assets/room.css?v=#{build.stamp}"/>
     </ui:fragment>
   </ui:define>
   <ui:define name="body">
@@ -45,7 +47,9 @@
   </ui:define>
   <ui:define name="scripts">
     <ui:fragment rendered="#{notebook.found}">
-      <script type="module" src="#{request.contextPath}/assets/room.js"></script>
+      <!-- room.js is a small entry that nothing imports back, so the deploy stamp is safe here;
+           it loads the canvas as a hashed chunk. -->
+      <script type="module" src="#{request.contextPath}/assets/room.js?v=#{build.stamp}"></script>
     </ui:fragment>
   </ui:define>
 </ui:composition>

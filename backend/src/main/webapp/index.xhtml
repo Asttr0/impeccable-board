@@ -111,25 +111,25 @@
         </div>
 
         <!-- Project kits as a shelf of notebooks. Each one links back here with the kit chosen. -->
-        <aside class="shelf" aria-label="Project kits" data-shelf="true">
+        <aside class="shelf" aria-label="Modes" data-shelf="true">
           <div class="shelf__books">
             <ui:repeat value="#{kits.all}" var="kit" varStatus="s">
               <h:link outcome="/index" fragment="start" styleClass="book book--c#{s.index % 5}#{s.first ? ' is-active' : ''}"
-                      p:data-book="#{s.index}" p:aria-label="Use the #{kit.name} kit">
+                      p:data-book="#{s.index}" p:aria-label="Start a #{kit.name}">
                 <f:param name="kit" value="#{kit.id}"/>
                 <span class="book__page" aria-hidden="true">
-                  <small>Starter question</small>
-                  <span>#{kit.questionPrompt}</span>
+                  <small>Mode 0#{s.index + 1}</small>
+                  <span>#{kit.description}</span>
                 </span>
                 <span class="book__cover" aria-hidden="true">
-                  <small>Kit 0#{s.index + 1}</small>
+                  <small>Mode 0#{s.index + 1}</small>
                   <b>#{kit.name}</b>
                 </span>
               </h:link>
             </ui:repeat>
           </div>
           <div class="shelf__meta">
-            <small>Project kits</small>
+            <small>Three modes</small>
             <ui:repeat value="#{kits.all}" var="kit" varStatus="s">
               <p class="shelf__caption#{s.first ? ' is-active' : ''}" data-caption="#{s.index}">#{kit.description}</p>
             </ui:repeat>
@@ -142,75 +142,42 @@
         </aside>
 
         <!--
-          The writing pad: the real "start a notebook" form. The topic textarea has no
-          name, so the browser never sends it: page.js keeps it in sessionStorage and the
-          notebook encrypts it on first open. Kit and expiry are ordinary Faces input.
+          The writing pad: the real "start a session" form. The name and theme fields have
+          no name attribute, so the browser never sends them: page.js keeps them in
+          sessionStorage and the board encrypts them on first open. Mode and expiry are
+          ordinary Faces input.
         -->
-        <h:form id="create" styleClass="pad" enctype="multipart/form-data" prependId="false"
-                p:data-kit-prompt="#{landing.kit.questionPrompt}">
+        <h:form id="create" styleClass="pad" prependId="false" p:data-mode="#{landing.kitId}">
+          <h:selectOneRadio id="mode" value="#{landing.kitId}" layout="list" styleClass="modes" p:aria-label="Mode">
+            <f:selectItems value="#{kits.all}" var="kit" itemValue="#{kit.id}" itemLabel="#{kit.name}"/>
+          </h:selectOneRadio>
           <div class="pad__head">
-            <label for="question">What are you brainstorming?</label>
+            <label for="question" data-name-label="true">Name your session</label>
             <span class="pad__count" data-pad-count="true" aria-hidden="true"></span>
           </div>
-          <textarea id="question" placeholder="#{hero.examples[0]}" maxlength="240" rows="2"
+          <textarea id="question" placeholder="#{hero.examples[0]}" maxlength="120" rows="1"
                     data-topic="true" data-examples="#{hero.exampleLines}"></textarea>
+          <div class="pad__theme" data-theme-row="true">
+            <label for="theme">Theme</label>
+            <input id="theme" type="text" maxlength="160" autocomplete="off" data-theme="true"
+                   placeholder="e.g. A greener campus"/>
+          </div>
           <span class="pad__seal" aria-hidden="true"><nb:icon name="lock-keyhole" size="14"/> sealed</span>
-          <p class="no-js form-error">Turn on JavaScript: your topic is encrypted in the browser before anything is saved.</p>
+          <p class="no-js form-error">Turn on JavaScript: the session is encrypted in the browser before anything is saved.</p>
           <p class="form-error" data-topic-error="true" role="alert" hidden="hidden"></p>
 
           <div class="pad__footer">
             <label class="pad__select">
-              <span class="sr-only">Project kit</span>
-              <nb:icon name="book-open" size="15"/>
-              <h:selectOneMenu id="kit" value="#{landing.kitId}" p:aria-label="Choose a project kit" p:data-autosubmit="chooseKit">
-                <f:selectItems value="#{landing.kitOptions}"/>
-              </h:selectOneMenu>
-            </label>
-            <h:commandButton id="chooseKit" value="Use kit" action="#{landing.chooseKit}" styleClass="button button--ghost no-js"/>
-            <label class="pad__select">
-              <span class="sr-only">Room expiry</span>
+              <span class="sr-only">Keep for</span>
               <nb:icon name="clock-3" size="15"/>
               <h:selectOneMenu value="#{landing.expiryHours}">
                 <f:selectItems value="#{landing.expiries}" var="expiry" itemValue="#{expiry.hours}" itemLabel="#{expiry.label}"/>
               </h:selectOneMenu>
             </label>
-            <h:commandButton id="start" value="Start a notebook" action="#{landing.create}" styleClass="cta js-only"
+            <h:commandButton id="start" value="Start" action="#{landing.create}" styleClass="cta js-only"
                              p:data-create="true"/>
           </div>
-
-          <details class="pad__more" open="#{landing.kit ne null or facesContext.maximumSeverity ne null ? 'open' : null}">
-            <summary>Kit options: import, export, edit</summary>
-            <div class="pad__actions">
-              <label class="link-button" for="kitFile"><nb:icon name="upload" size="15"/> Import JSON</label>
-              <h:inputFile id="kitFile" value="#{landing.kitFile}" p:accept="application/json,.json" styleClass="sr-only" p:data-autosubmit="importKit"/>
-              <h:commandButton id="importKit" value="Import" action="#{landing.importKit}" styleClass="button button--ghost no-js"/>
-              <h:commandButton id="exportKit" rendered="#{landing.kit ne null}" value="⬇ Export JSON" action="#{landing.exportKit}" styleClass="link-button"/>
-              <a class="link-button" href="#{request.contextPath}/kits">Browse kits</a>
-            </div>
-            <h:panelGroup rendered="#{landing.kit ne null}" layout="block" styleClass="recipe-editor">
-              <p class="recipe-editor__title">Edit #{landing.kit.name}</p>
-              <div class="recipe-editor__grid">
-                <label>Name<h:inputText value="#{landing.kit.name}" maxlength="80"/></label>
-                <label class="recipe-editor__wide">Description<h:inputText value="#{landing.kit.description}" maxlength="240"/></label>
-                <label class="recipe-editor__wide">Topic prompt<h:inputTextarea rows="2" value="#{landing.kit.questionPrompt}" p:maxlength="240"/></label>
-                <ui:repeat value="#{landing.steps}" var="step">
-                  <label class="recipe-editor__wide">#{step.label}<h:inputText value="#{landing.kit.phaseGuidance[step.id]}" maxlength="280"/></label>
-                </ui:repeat>
-              </div>
-              <fieldset>
-                <legend>Plan fields</legend>
-                <ui:repeat value="#{landing.kit.outcomeFields}" var="field">
-                  <div class="recipe-outcome">
-                    <h:inputText value="#{field.label}" maxlength="60" p:aria-label="#{field.id} label"/>
-                    <h:inputText value="#{field.placeholder}" maxlength="160" p:aria-label="#{field.id} placeholder"/>
-                    <label><h:selectBooleanCheckbox value="#{field.required}"/> Required</label>
-                  </div>
-                </ui:repeat>
-              </fieldset>
-            </h:panelGroup>
-            <ui:include src="/WEB-INF/templates/messages.xhtml"/>
-            <p class="form-error" data-kit-error="true" role="alert" hidden="hidden"></p>
-          </details>
+          <ui:include src="/WEB-INF/templates/messages.xhtml"/>
         </h:form>
 
         <ul class="promises" aria-label="Product promises">
@@ -222,8 +189,8 @@
 
       <section id="how-it-works" class="how">
         <div class="how__intro">
-          <h2>Four steps from<br/>"no idea" to "let's go".</h2>
-          <p>A whiteboard where the loudest person doesn't win. Everyone thinks first, then the group builds on it.</p>
+          <h2>From theme<br/>to prototype.</h2>
+          <p>The hackathon idea sprint, step by step. Everyone thinks alone first, so the loudest voice doesn't win.</p>
         </div>
         <ol class="phase-list">
           <ui:repeat value="#{steps.all}" var="step">

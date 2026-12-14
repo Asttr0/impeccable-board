@@ -49,7 +49,9 @@ public class LandingBean implements Serializable {
     RoomStore rooms;
 
     private String kitParam;
-    private String kitId = "";
+    static final String DEFAULT_MODE = "hackathon-sprint";
+
+    private String kitId = DEFAULT_MODE;
     private ProjectKit kit;
     private int expiryHours = 168;
     private transient Part kitFile;
@@ -70,7 +72,7 @@ public class LandingBean implements Serializable {
         }
         if (kit != null && kitId.equals(kit.getId())) return;
         kit = catalog.find(kitId).orElse(null);
-        if (kit == null) kitId = "";
+        if (kit == null) kitId = DEFAULT_MODE;
     }
 
     public void importKit() {
@@ -116,6 +118,14 @@ public class LandingBean implements Serializable {
 
     /** Creates the room on the server and hands the one-time share links to the next page. */
     public String create() {
+        if (kit == null || !kit.getId().equals(kitId)) {
+            kit = null;
+            chooseKit();
+        }
+        if (kit == null) {
+            kitId = DEFAULT_MODE;
+            chooseKit();
+        }
         String kitJson = null;
         String kitName = null;
         if (kit != null) {

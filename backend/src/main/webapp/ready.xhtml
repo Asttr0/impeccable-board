@@ -4,54 +4,63 @@
                 xmlns:ui="jakarta.faces.facelets"
                 xmlns:h="jakarta.faces.html"
                 xmlns:nb="jakarta.faces.composite/nb">
-  <ui:define name="title">Your notebook is ready — Impeccable Board</ui:define>
+  <ui:define name="title">Ready — Impeccable Board</ui:define>
+  <ui:define name="head">
+    <link rel="stylesheet" href="#{request.contextPath}/assets/plasma.css?v=#{build.stamp}"/>
+    <h:outputStylesheet library="css" name="ready.css"/>
+  </ui:define>
   <ui:define name="body">
-    <main class="paper-page ready-page">
-      <ui:fragment rendered="#{ready.available}">
-        <!--
-          The server made the room and its three capabilities (it only keeps their hashes).
-          ready.js makes the secret key in this browser and adds it after the # of each link,
-          so the full links never exist on the server.
-        -->
-        <section class="share-sheet" data-ready="true"
-                 data-room-id="#{ready.roomId}"
-                 data-cap-facilitator="#{ready.capabilities.facilitator}"
-                 data-cap-editor="#{ready.capabilities.editor}"
-                 data-cap-viewer="#{ready.capabilities.viewer}"
-                 data-kit="#{ready.kitJson}">
-          <div class="share-sheet__header">
-            <div><h2 id="share-title">Your notebook is ready! 🎉</h2><p>Drop the teammate link in your group chat. The secret key is inside the link, so only share it with your group.</p></div>
+    <main class="ready-page plasma-stage">
+      <canvas class="plasma" data-plasma="true" aria-hidden="true"></canvas>
+      <ui:include src="/WEB-INF/templates/nav.xhtml"/>
+      <!--
+        The server made the room and its three capabilities (it only keeps their hashes).
+        ready.js makes the secret key in this browser and adds it after the # of each link,
+        so the full links never exist on the server. It also keeps them in this tab, so
+        coming Back from the board shows the same links again.
+      -->
+      <section class="ready-sheet#{ready.available ? '' : ' is-hidden'}" data-ready="true"
+                 data-room-id="#{ready.available ? ready.roomId : ''}"
+                 data-cap-facilitator="#{ready.available ? ready.capabilities.facilitator : ''}"
+                 data-cap-editor="#{ready.available ? ready.capabilities.editor : ''}"
+                 data-cap-viewer="#{ready.available ? ready.capabilities.viewer : ''}"
+                 data-kit="#{ready.available ? ready.kitJson : ''}">
+          <h1 class="stage-title ready-title"><span class="ready-mask"><span>Invite</span></span> <span class="ready-mask"><span style="--i:1">the team.</span></span></h1>
+          <div class="ready-links">
+            <div class="ready-link glass">
+              <i><nb:icon name="shield-check" size="18"/></i><div><strong>Host</strong><span>Runs the session. Keep it.</span></div>
+              <span class="ready-actions"><button type="button" class="ready-qr" data-qr="facilitator" data-qr-label="Host" aria-label="Show a QR code for the host link"><nb:icon name="qr-code" size="16"/></button><button type="button" data-copy="facilitator"><nb:icon name="copy" size="15"/><span>Copy</span></button></span>
+            </div>
+            <div class="ready-link glass ready-link--main">
+              <i><nb:icon name="users-round" size="18"/></i><div><strong>Teammates</strong><span>Send this one to the group.</span></div>
+              <span class="ready-actions"><button type="button" class="ready-qr" data-qr="editor" data-qr-label="Teammates" aria-label="Show a QR code for the teammates link"><nb:icon name="qr-code" size="16"/></button><button type="button" data-copy="editor"><nb:icon name="copy" size="15"/><span>Copy</span></button></span>
+            </div>
+            <div class="ready-link glass">
+              <i><nb:icon name="eye" size="18"/></i><div><strong>Viewer</strong><span>Can watch, can't touch.</span></div>
+              <span class="ready-actions"><button type="button" class="ready-qr" data-qr="viewer" data-qr-label="Viewer" aria-label="Show a QR code for the viewer link"><nb:icon name="qr-code" size="16"/></button><button type="button" data-copy="viewer"><nb:icon name="copy" size="15"/><span>Copy</span></button></span>
+            </div>
           </div>
-          <p class="ready-note"><nb:icon name="lock-keyhole" size="16"/><span>Kept until #{ready.expiresOn}.<h:outputText rendered="#{not empty ready.kitName}" value=" Kit: #{ready.kitName}."/> These links are shown once: copy them now.</span></p>
-          <div class="share-links">
-            <div class="share-link">
-              <nb:icon name="shield-check" size="20"/><div><strong>Host link</strong><span>Runs the steps and the timer. Keep this one.</span></div>
-              <button type="button" data-copy="facilitator"><nb:icon name="copy" size="18"/><span>Copy</span></button>
-            </div>
-            <div class="share-link">
-              <nb:icon name="users-round" size="20"/><div><strong>Teammate link</strong><span>Adds notes, draws, reacts and plans</span></div>
-              <button type="button" data-copy="editor"><nb:icon name="copy" size="18"/><span>Copy</span></button>
-            </div>
-            <div class="share-link">
-              <nb:icon name="eye" size="20"/><div><strong>Viewer link</strong><span>Can look but not touch, e.g. for your tutor</span></div>
-              <button type="button" data-copy="viewer"><nb:icon name="copy" size="18"/><span>Copy</span></button>
-            </div>
+          <div class="ready-foot">
+            <a class="glint ready-cta" href="#" data-open="true">Open the session<span class="glint__disc" aria-hidden="true"><nb:icon name="arrow-right" size="17"/></span></a>
           </div>
-          <a class="button button--primary button--wide" href="#" data-open="true">Open my notebook <nb:icon name="arrow-right" size="19"/></a>
-          <p class="no-js form-error">Turn on JavaScript to create the notebook's secret key.</p>
+          <dialog class="qr-dialog" data-qr-dialog="true" aria-labelledby="qr-title">
+            <h2 id="qr-title" data-qr-title="true">Scan to join</h2>
+            <div class="qr-dialog__code" data-qr-code="true"></div>
+            <p>Opens the board straight away, on any phone or tablet.</p>
+            <form method="dialog"><button class="glint glint--small glint--plain" type="submit">Done</button></form>
+          </dialog>
+          <p class="no-js form-error">Turn on JavaScript to create the session's secret key.</p>
         </section>
-      </ui:fragment>
-      <ui:fragment rendered="#{not ready.available}">
-        <section class="missing-room">
+        <section class="ready-missing glass#{ready.available ? ' is-hidden' : ''}" data-ready-missing="true">
           <nb:icon name="lock-keyhole" size="42"/>
-          <h1>These links were shown once</h1>
-          <p>For safety, share links are only displayed right after you create a notebook, and the secret key was never sent to the server. If you lost them, start a new notebook.</p>
-          <a class="button button--primary" href="#{request.contextPath}/">Start a notebook</a>
+          <h1 class="stage-title">Links shown once.</h1>
+          <p>The secret key never reaches the server, so these links only live in the tab that made them. Start a new session to get fresh ones.</p>
+          <a class="glint ready-cta" href="#{request.contextPath}/#start">Start a new session<span class="glint__disc" aria-hidden="true"><nb:icon name="arrow-right" size="17"/></span></a>
         </section>
-      </ui:fragment>
     </main>
   </ui:define>
   <ui:define name="scripts">
     <h:outputScript library="js" name="ready.js" target="body"/>
+    <script type="module" src="#{request.contextPath}/assets/plasma.js?v=#{build.stamp}"></script>
   </ui:define>
 </ui:composition>

@@ -1,0 +1,59 @@
+/*
+ * Transition screens: the plasma background, light type on top, and the "glint" button.
+ * Shared by the canvas island (join, lobby, curtains) and the invite page (assets/plasma.css).
+ */
+.plasma-stage { position: relative; isolation: isolate; overflow: hidden; color: #fff; background: #09090b; }
+.plasma-stage > .plasma { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; display: block; pointer-events: none; }
+.plasma--fallback { background: radial-gradient(60% 70% at 30% 30%, #1d4ed8 0, transparent 70%), radial-gradient(50% 60% at 75% 70%, #a855f7 0, transparent 70%), #09090b; }
+/* A soft dark pool behind the centre so white type reads on the bright crests. */
+.plasma-stage::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 60% 52% at 50% 50%, rgba(5, 5, 10, .78), rgba(5, 5, 10, .45) 55%, rgba(5, 5, 10, .12) 85%); }
+.plasma-stage { --stage-accent: #f49d37; --glass: rgba(9, 9, 14, .88); --glass-line: rgba(255, 255, 255, .22); }
+/* Each mode has its own colours (the shader reads the same <html data-stage>). */
+[data-stage="presentation"] .plasma-stage { --stage-accent: #f6b44b; --glass: rgba(3, 14, 16, .88); background: #020a0b; }
+[data-stage="presentation"] .plasma--fallback { background: radial-gradient(60% 70% at 30% 30%, #0f8b8d 0, transparent 70%), radial-gradient(50% 60% at 75% 70%, #b7791f 0, transparent 70%), #020a0b; }
+[data-stage="notebook"] .plasma-stage { --stage-accent: #ff7a59; --glass: rgba(14, 10, 9, .9); background: #0c0a09; }
+[data-stage="notebook"] .plasma--fallback { background: radial-gradient(60% 70% at 30% 30%, #7c2d12 0, transparent 70%), radial-gradient(50% 60% at 75% 70%, #f25c3b 0, transparent 70%), #0c0a09; }
+
+/* Big centred titles that rise out of their masks */
+.stage-title { margin: 0; max-width: min(1100px, 92vw); font-family: var(--display, "Public Sans Variable", system-ui, sans-serif); font-size: clamp(44px, 7.2vw, 112px); font-weight: 900; line-height: .9; letter-spacing: -.035em; text-transform: uppercase; text-align: center; text-wrap: balance; overflow-wrap: anywhere; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .35), 0 6px 34px rgba(0, 0, 0, .8); }
+.stage-title .word-mask:nth-child(even) > span, .stage-title .ready-mask + .ready-mask > span { color: var(--stage-accent); }
+.stage-sub { margin: 0; text-shadow: 0 1px 2px rgba(0, 0, 0, .8), 0 2px 14px rgba(0, 0, 0, .7); font-size: clamp(16px, 1.6vw, 20px); font-weight: 650; color: rgba(255, 255, 255, .72); text-align: center; }
+
+/* Frosted card on the plasma */
+/* No backdrop blur: re-blurring a live WebGL canvas every frame is what makes pages lag. */
+.glass { color: #fff; background: var(--glass); border: 1px solid var(--glass-line); border-radius: 22px; box-shadow: 0 24px 60px -30px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .08); }
+
+/*
+ * Glint button: a brushed-silver pill. On hover a soft dark spot glides across it, like
+ * light moving over metal, and the arrow slips through its red disc. Only transform and
+ * opacity animate, so it stays on the compositor and never stutters.
+ */
+.glint { position: relative; isolation: isolate; min-height: 52px; padding: 0 7px 0 26px; display: inline-flex; align-items: center; justify-content: center; gap: 14px; overflow: hidden; cursor: pointer;
+  --spot: rgba(12, 14, 34, .42);
+  color: #14162a; font-family: var(--display, "Public Sans Variable", system-ui, sans-serif); font-size: 16px; font-weight: 800; letter-spacing: -.005em; text-decoration: none; white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, .75); border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff 0%, #e6e9f1 45%, #cdd2de 55%, #f1f3f8 100%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 12px 30px -10px rgba(0, 0, 0, .85), inset 0 1px 0 #fff, inset 0 -2px 3px rgba(40, 48, 80, .22);
+  transform: translateZ(0);
+  transition: transform 420ms cubic-bezier(.22, 1, .36, 1), box-shadow 420ms cubic-bezier(.22, 1, .36, 1); }
+.glint::before { content: ""; position: absolute; z-index: -1; top: -30%; bottom: -30%; left: 0; width: 42%; border-radius: 50%; background: radial-gradient(closest-side, var(--spot), transparent); opacity: 0; transform: translateX(-120%); will-change: transform, opacity; transition: opacity 300ms ease; pointer-events: none; }
+.glint__disc { flex: none; width: 38px; height: 38px; display: grid; place-items: center; overflow: hidden; color: #fff; background: radial-gradient(circle at 35% 30%, #f0684d, #c3341d 70%); border-radius: 50%; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 2px 6px rgba(120, 20, 0, .35); transition: transform 420ms cubic-bezier(.22, 1, .36, 1); }
+.glint__disc svg { display: block; }
+.glint--small { min-height: 40px; padding: 0 5px 0 16px; gap: 10px; font-size: 14px; }
+.glint--plain, .glint--small.glint--plain { padding: 0 24px; }
+.glint:disabled { cursor: default; opacity: .6; }
+@media (hover: hover) {
+  .glint:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 16px 34px -14px rgba(0, 0, 0, .75), inset 0 1px 0 #fff, inset 0 -2px 3px rgba(40, 48, 80, .22); }
+  .glint:hover:not(:disabled)::before { opacity: 1; animation: glint-glide 1.9s cubic-bezier(.45, .05, .25, 1) infinite; }
+  .glint:hover:not(:disabled) .glint__disc { transform: scale(1.06); }
+  .glint:hover:not(:disabled) .glint__disc svg { animation: glint-arrow 650ms cubic-bezier(.22, 1, .36, 1); }
+}
+.glint:focus-visible { outline: 3px solid var(--stage-accent, #f49d37); outline-offset: 3px; }
+.glint:focus-visible::before { opacity: 1; animation: glint-glide 1.9s cubic-bezier(.45, .05, .25, 1) infinite; }
+.glint:active:not(:disabled) { transform: translateY(0) scale(.97); transition-duration: 120ms; }
+@keyframes glint-glide { from { transform: translateX(-120%); } to { transform: translateX(260%); } }
+@keyframes glint-arrow { 0% { transform: none; } 45% { transform: translateX(170%); } 46% { transform: translateX(-170%); } 100% { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .glint, .glint:hover { animation: none !important; transition: none; }
+}

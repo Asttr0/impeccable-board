@@ -99,3 +99,12 @@ Excalidraw draws the canvas, but none of its own chrome shows. Our tool dock, st
 - **Don't** add Excalidraw's own toolbar, menu or help button back.
 - **Don't** scatter highlighters decoratively on chrome. Each one means a step or a state.
 - **Don't** let the handwriting font go below about 20px. Use Public Sans for small text.
+
+## Hackathon idea sprint
+
+The sprint borrows the landing hero's language instead of the notebook's: big black display type that rises out of masks, mono eyebrows with a red slash, the red pen as the one accent, the ink pill (label plus red disc) for the host's next step, and the pen button that fills with ink on hover. Hard offset shadows stay.
+
+- Each phase opens with a full-screen ink curtain that closes into a circle, as the opening scene does. The first one reveals the theme.
+- One action per screen. The host sees a single "next" pill; everyone else sees no controls they can't use.
+- Labels are cut to what the eye needs: the stepper, the theme tag, "Your ideas", "Pick one."
+- Code lives in `src/components/sprint/SprintRoom.tsx`, `src/lib/sprint.ts` and `src/sprint.css`.

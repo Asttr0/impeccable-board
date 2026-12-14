@@ -12,7 +12,7 @@
   <meta name="description" content="A free, end-to-end encrypted brainstorming notebook for student project teams."/>
   <title><ui:insert name="title">Impeccable Board — brainstorm together, plan together</ui:insert></title>
   <!-- Fonts are bundled by the canvas build (npm run build) and served from the same WAR. -->
-  <link rel="stylesheet" href="#{request.contextPath}/assets/fonts.css"/>
+  <link rel="stylesheet" href="#{request.contextPath}/assets/fonts.css?v=#{build.stamp}"/>
   <h:outputStylesheet library="css" name="notebook.css"/>
   <ui:insert name="head"/>
 </h:head>

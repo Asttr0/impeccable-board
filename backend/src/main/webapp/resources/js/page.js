@@ -25,29 +25,67 @@
     box.hidden = false;
   }
 
-  // The topic never goes to the server. It is kept in this tab while the form posts
-  // (kit changes reload the page) and handed to the notebook, which encrypts it.
+  // The session name and theme never go to the server. They are kept in this tab while
+  // the form posts and handed to the board, which encrypts them.
   var TOPIC = "impeccable-board:topic";
+  var THEME = "impeccable-board:theme";
   var topic = document.querySelector("[data-topic]");
   if (!topic) return;
   var form = topic.form;
+  var theme = form.querySelector("[data-theme]");
+  var themeRow = form.querySelector("[data-theme-row]");
+  var nameLabel = form.querySelector("[data-name-label]");
   var saved = sessionStorage.getItem(TOPIC);
-  var prompt = form.getAttribute("data-kit-prompt");
   if (saved) topic.value = saved;
-  else if (prompt) topic.value = prompt;
+  if (theme) theme.value = sessionStorage.getItem(THEME) || "";
   topic.addEventListener("input", function () { sessionStorage.setItem(TOPIC, topic.value); });
+  if (theme) theme.addEventListener("input", function () { sessionStorage.setItem(THEME, theme.value); });
+  // Enter starts the session instead of adding a line to the name.
+  topic.addEventListener("keydown", function (event) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      if (theme && !themeRow.hidden) theme.focus();
+      else form.querySelector("[data-create]").click();
+    }
+  });
+
+  // The three modes: the hackathon asks for a theme too.
+  var labels = { "hackathon-sprint": "Name your session", "class-presentation": "What's the talk about?", notebook: "Name your notebook" };
+  function mode() {
+    var checked = form.querySelector(".modes input:checked");
+    return checked ? checked.value : "hackathon-sprint";
+  }
+  function applyMode() {
+    var current = mode();
+    form.setAttribute("data-mode", current);
+    if (nameLabel) nameLabel.textContent = labels[current] || "Name your session";
+    if (themeRow) themeRow.hidden = current !== "hackathon-sprint";
+  }
+  if (!form.querySelector(".modes input:checked")) {
+    var first = form.querySelector(".modes input");
+    if (first) first.checked = true;
+  }
+  form.querySelectorAll(".modes input").forEach(function (input) { input.addEventListener("change", applyMode); });
+  applyMode();
 
   var error = form.querySelector("[data-topic-error]");
+  function fail(message, field) {
+    error.textContent = message;
+    error.hidden = false;
+    field.focus();
+  }
   form.addEventListener("submit", function (event) {
     sessionStorage.setItem(TOPIC, topic.value);
+    if (theme) sessionStorage.setItem(THEME, theme.value);
     if (!event.submitter || !event.submitter.hasAttribute("data-create")) return;
-    if (topic.value.trim().length < 4) {
+    if (topic.value.trim().length < 2) {
       event.preventDefault();
-      error.textContent = "Write a topic or question for your group first.";
-      error.hidden = false;
-      topic.focus();
-      return;
+      return fail("Give it a name first.", topic);
     }
-    event.submitter.value = "Opening notebook…";
+    if (mode() === "hackathon-sprint" && theme && theme.value.trim().length < 2) {
+      event.preventDefault();
+      return fail("Pick a theme for the sprint.", theme);
+    }
+    event.submitter.value = "Opening…";
   });
 })();
