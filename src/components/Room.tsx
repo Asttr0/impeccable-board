@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Command as CommandIcon, Eye, ListTree, LockKeyhole, NotebookPen, PanelRightClose, PanelRightOpen, ShieldCheck, Signal, UsersRound, Wifi, WifiOff, X } from "lucide-react";
 import { Excalidraw, convertToExcalidrawElements, exportToBlob, exportToSvg } from "@excalidraw/excalidraw";
-import type { BoardPatchMessage, PresenceMessage, PresenceState, ReactionKind, RoomRole, SceneFileMessage, SessionPhase, SessionState } from "../../shared/protocol";
+import type { BoardPatchMessage, DecisionRecipe, PresenceMessage, PresenceState, ReactionKind, RoomRole, SceneFileMessage, SessionMode, SessionPhase, SessionState } from "../../shared/protocol";
 import { downloadDecryptedBytes, uploadEncryptedBytes } from "../lib/attachments";
 import { bytesToDataUrl, dataUrlToBytes, filesFor, unseenFiles, type BoardFile } from "../lib/boardFiles";
 import { excalidrawExportDocument, exportBundle, liveElements } from "../lib/exports";
@@ -17,11 +17,12 @@ import { loadSparks, nextSpark, type Spark, type SparkDeck } from "../lib/sparks
 import { fetchTemplate, instantiateTemplate, loadTemplates, type CanvasTemplate, type TemplateId } from "../lib/templates";
 import { RoomSocket, type DecryptedEvent } from "../lib/socket";
 import {
-  allIdeas, applyVote, canvasBinding, galleryLayout, IDEA_MARK, isBoardPatch, isVote, live, modeForKit, nextNoteSpot, nextSprintPhase,
+  allIdeas, applyVote, canvasBinding, galleryLayout, IDEA_MARK, isBoardPatch, isStaged, isVote, live, modeForKit, nextNoteSpot, nextSprintPhase,
   presentableBoards, sessionMode, sprintMarkdown, tally, winnerOwner, winnerTitle,
   type BoardOwner, type CanvasBinding, type VoteState
 } from "../lib/sprint";
 import { Plasma } from "./sprint/Plasma";
+import { setStageLook } from "../lib/plasma";
 import { fetchLibrary, INCOMING_LIBRARY_KEY, rememberReturn, savedLibrary, saveLibrary, takeIncomingLibrary, cameBackFromLibrary } from "../lib/library";
 import { Curtain, curtainFor, usePhaseCurtain } from "./sprint/Curtain";
 import { SprintRoom } from "./sprint/SprintRoom";
@@ -109,7 +110,7 @@ export function Room({ roomId, memberId }: { roomId: string; memberId: string })
   // Host only: a past board opened read-only from the archive while the group builds.
   const [archiveOwner, setArchiveOwner] = useState<string | null>(null);
   // Hackathon phase changes play a curtain first; `shownPhase` only moves once it covers the screen.
-  const { phase: shownPhase, curtain, play: playCurtain } = usePhaseCurtain(session, sessionMode(session) === "hackathon");
+  const { phase: shownPhase, curtain, play: playCurtain } = usePhaseCurtain(session, isStaged(sessionMode(session)));
   const archiveOpen = Boolean(archiveOwner) && role === "facilitator" && sessionMode(session) === "hackathon"
     && (shownPhase === "develop" || shownPhase === "prototype" || shownPhase === "closed");
   const binding: CanvasBinding = archiveOpen ? "archive" : canvasBinding(sessionMode(session), shownPhase ?? "lobby");
@@ -542,13 +543,16 @@ export function Room({ roomId, memberId }: { roomId: string; memberId: string })
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  function isHackathonRoom(): boolean {
-    if (session) return sessionMode(session) === "hackathon";
+  /** The session's mode; before the host's session exists, the kit they picked on the start page. */
+  function roomMode(): SessionMode | null {
+    if (session) return sessionMode(session);
     try {
-      const draft = JSON.parse(sessionStorage.getItem(`impeccable-board:draft:${roomId}`) ?? "null") as { mode?: string; recipe?: { id?: string } } | null;
-      return draft?.mode === "hackathon" || draft?.recipe?.id === "hackathon-sprint";
-    } catch { return false; }
+      const draft = JSON.parse(sessionStorage.getItem(`impeccable-board:draft:${roomId}`) ?? "null") as { recipe?: DecisionRecipe } | null;
+      return draft?.recipe ? modeForKit(draft.recipe) : null;
+    } catch { return null; }
   }
+  const stageLook = roomMode() ?? "hackathon";
+  useEffect(() => setStageLook(stageLook), [stageLook]);
 
   function join(event: React.FormEvent) {
     event.preventDefault();
@@ -556,8 +560,8 @@ export function Room({ roomId, memberId }: { roomId: string; memberId: string })
     localStorage.setItem("impeccable-board:name", name.trim());
     setName(name.trim());
     setError("");
-    // Hackathon: the curtain covers the join screen first, then the lobby appears under it.
-    if (isHackathonRoom()) playCurtain("enter", curtainFor("enter", session, name.trim())!, () => setJoined(true));
+    // The curtain covers the join screen first, then the next screen appears under it.
+    if (isStaged(roomMode())) playCurtain("enter", curtainFor("enter", session, name.trim())!, () => setJoined(true));
     else setJoined(true);
   }
 
@@ -863,8 +867,8 @@ export function Room({ roomId, memberId }: { roomId: string; memberId: string })
   ];
 
   // The host's session is written just after they join: until then, go by what they picked on the start page.
-  const mode = session ? sessionMode(session) : isHackathonRoom() ? "hackathon" : sessionMode(session);
-  const sprint = mode === "hackathon" || mode === "notebook";
+  const mode = session ? sessionMode(session) : roomMode() ?? sessionMode(session);
+  const sprint = isStaged(mode);
   const sprintLocked = role === "viewer" || binding === "gallery" || binding === "archive" || activeSession.phase === "lobby" || activeSession.phase === "closed"
     || (binding === "own" && activeSession.phase !== "brainstorm");
   const excalidraw = (
@@ -890,7 +894,7 @@ export function Room({ roomId, memberId }: { roomId: string; memberId: string })
     />
   );
 
-  if (sprint && !session && mode === "hackathon") {
+  if (sprint && !session) {
     return (
       <>
         <main className="lobby-stage plasma-stage" aria-busy="true"><Plasma /></main>

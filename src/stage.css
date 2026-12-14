@@ -8,6 +8,11 @@
 /* A soft dark pool behind the centre so white type reads on the bright crests. */
 .plasma-stage::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 60% 52% at 50% 50%, rgba(5, 5, 10, .78), rgba(5, 5, 10, .45) 55%, rgba(5, 5, 10, .12) 85%); }
 .plasma-stage { --stage-accent: #f49d37; --glass: rgba(9, 9, 14, .88); --glass-line: rgba(255, 255, 255, .22); }
+/* Each mode has its own colours (the shader reads the same <html data-stage>). */
+[data-stage="presentation"] .plasma-stage { --stage-accent: #f6b44b; --glass: rgba(3, 14, 16, .88); background: #020a0b; }
+[data-stage="presentation"] .plasma--fallback { background: radial-gradient(60% 70% at 30% 30%, #0f8b8d 0, transparent 70%), radial-gradient(50% 60% at 75% 70%, #b7791f 0, transparent 70%), #020a0b; }
+[data-stage="notebook"] .plasma-stage { --stage-accent: #ff7a59; --glass: rgba(14, 10, 9, .9); background: #0c0a09; }
+[data-stage="notebook"] .plasma--fallback { background: radial-gradient(60% 70% at 30% 30%, #7c2d12 0, transparent 70%), radial-gradient(50% 60% at 75% 70%, #f25c3b 0, transparent 70%), #0c0a09; }
 
 /* Big centred titles that rise out of their masks */
 .stage-title { margin: 0; max-width: min(1100px, 92vw); font-family: var(--display, "Public Sans Variable", system-ui, sans-serif); font-size: clamp(44px, 7.2vw, 112px); font-weight: 900; line-height: .9; letter-spacing: -.035em; text-transform: uppercase; text-align: center; text-wrap: balance; overflow-wrap: anywhere; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .35), 0 6px 34px rgba(0, 0, 0, .8); }

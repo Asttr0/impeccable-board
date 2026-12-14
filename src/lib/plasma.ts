@@ -1,8 +1,9 @@
 /*
- * Background for the transition screens (invite, join, lobby, theme reveal, phase curtains):
- * the 21st.dev "az" ASCII look. A slow "paper swirl" field in #09090B → #1D4ED8 → #A855F7 →
- * #F0ABFC shows softly behind (bgOpacity 59), and on top every 9px cell becomes a braille glyph
- * whose dots light up with the cell's brightness (contrast 158, density 20), pulsing.
+ * Background for the transition screens (invite, join, lobby, reveals, phase curtains).
+ * Each mode has its own look (LOOKS below). The braille looks show a slow field softly behind
+ * (bgOpacity 59), and on top every 9px cell becomes a braille glyph whose dots light up with the
+ * cell's brightness (contrast 158, density 20), pulsing. The dither look has no background: each
+ * cell is one square pixel, on or off by a Bayer threshold.
  *
  * It runs as one WebGL1 fragment shader instead of Canvas2D: the same recipe, but the dots are
  * drawn at the screen's real pixel density (sharp on retina) and it costs the CPU nothing.
@@ -22,18 +23,18 @@ precision mediump float;
 
 uniform vec2 u_resolution;   // canvas size in device pixels
 uniform float u_time;        // seconds
-uniform float u_cell;        // braille cell size in device pixels (9 css px)
-
-const vec3 C0 = vec3(0.035, 0.035, 0.043);  // #09090B
-const vec3 C1 = vec3(0.114, 0.306, 0.847);  // #1D4ED8
-const vec3 C2 = vec3(0.659, 0.333, 0.969);  // #A855F7
-const vec3 C3 = vec3(0.941, 0.671, 0.988);  // #F0ABFC
+uniform float u_cell;        // cell size in device pixels (9 css px)
+uniform float u_look;        // 0 swirl + braille, 1 smoke + braille, 2 smoke + dither
+uniform vec3 u_c0;
+uniform vec3 u_c1;
+uniform vec3 u_c2;
+uniform vec3 u_c3;
 
 vec3 palette(float x) {
   x = clamp(x, 0.0, 1.0) * 3.0;
-  vec3 c = mix(C0, C1, smoothstep(0.0, 1.0, clamp(x, 0.0, 1.0)));
-  c = mix(c, C2, smoothstep(0.0, 1.0, clamp(x - 1.0, 0.0, 1.0)));
-  return mix(c, C3, smoothstep(0.0, 1.0, clamp(x - 2.0, 0.0, 1.0)));
+  vec3 c = mix(u_c0, u_c1, smoothstep(0.0, 1.0, clamp(x, 0.0, 1.0)));
+  c = mix(c, u_c2, smoothstep(0.0, 1.0, clamp(x - 1.0, 0.0, 1.0)));
+  return mix(c, u_c3, smoothstep(0.0, 1.0, clamp(x - 2.0, 0.0, 1.0)));
 }
 
 float hash(vec2 p) {
@@ -42,8 +43,26 @@ float hash(vec2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+float fbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * noise(p);
+    p = mat2(1.6, 1.2, -1.2, 1.6) * p;
+    a *= 0.5;
+  }
+  return v;
+}
+
 // "Paper swirl": soft folds that turn around the centre (speed 25, zoom 38, intensity 35).
-float field(vec2 frag) {
+float swirl(vec2 frag) {
   vec2 p = (frag - 0.5 * u_resolution) / min(u_resolution.x, u_resolution.y) * 2.1;
   float t = u_time * 0.22;
   float r = length(p);
@@ -57,8 +76,52 @@ float field(vec2 frag) {
   return smoothstep(0.08, 0.98, v);
 }
 
+// "Smoke": slow, folded plumes (domain-warped noise; speed 25, zoom 38, detail 32).
+float smoke(vec2 frag) {
+  vec2 p = (frag - 0.5 * u_resolution) / min(u_resolution.x, u_resolution.y) * 2.6;
+  float t = u_time * 0.09;
+  vec2 q = vec2(fbm(p + vec2(0.0, t)), fbm(p + vec2(5.2, 1.3) - vec2(t * 0.8, 0.0)));
+  vec2 r = vec2(fbm(p + 2.2 * q + vec2(1.7, 9.2) + t * 0.6), fbm(p + 2.2 * q + vec2(8.3, 2.8) - t * 0.5));
+  float v = fbm(p + 2.4 * r);
+  return smoothstep(0.22, 0.82, v);
+}
+
+float field(vec2 frag) {
+  return u_look < 0.5 ? swirl(frag) : smoke(frag);
+}
+
+// 4 x 4 ordered-dither threshold for a cell: the 2 x 2 Bayer matrix [0 2; 3 1], nested.
+float bayer2(vec2 a) {
+  return a.x < 0.5 ? (a.y < 0.5 ? 0.0 : 3.0) : (a.y < 0.5 ? 2.0 : 1.0);
+}
+float bayer(vec2 id) {
+  return (4.0 * bayer2(mod(id, 2.0)) + bayer2(mod(floor(id / 2.0), 2.0)) + 0.5) / 16.0;
+}
+
 void main() {
   vec2 frag = gl_FragCoord.xy;
+  float unit = u_cell / 9.0;                                     // one css pixel
+
+  if (u_look > 1.5) {
+    // Dither ("Base"): no background; each 9px cell is one square pixel in the field's own
+    // colour, on when its brightness beats the cell's Bayer threshold. It pulses gently.
+    vec2 cellId = floor(frag / u_cell);
+    vec2 centre = (cellId + 0.5) * u_cell;
+    float lum = field(centre);
+    lum = clamp((lum - 0.5) * 1.58 + 0.5, 0.0, 1.0);            // contrast 158
+    float phase = hash(cellId) * 6.2832;
+    float level = lum * (1.0 + 0.3 * sin(u_time * 2.6 + phase));
+    float on = step(bayer(cellId), level * 0.82);
+    vec2 inCell = abs(frag - centre);
+    float half_ = 0.5 * u_cell - 0.9 * unit;                     // a hairline gap between pixels
+    float square = 1.0 - smoothstep(half_ - 0.5, half_ + 0.5, max(inCell.x, inCell.y));
+    vec3 ink = palette(0.15 + 0.8 * lum) * (0.62 + 0.3 * lum);
+    vec3 col = mix(u_c0 * 0.6, ink, on * square);
+    col += (hash(frag + fract(u_time) * 97.0) - 0.5) * 0.025;
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    return;
+  }
+
   // Soft background: the field itself at 59% (it is smooth, so it already reads as blurred).
   vec3 bg = palette(field(frag)) * 0.59;
 
@@ -76,7 +139,6 @@ void main() {
   // Dot (i, j) lights when the cell is brighter than the dot's own random threshold, so
   // brighter cells fill up dot by dot; density 20 keeps the dark areas empty.
   vec2 px = frag - centre;                                       // pixels from the cell centre
-  float unit = u_cell / 9.0;                                     // one css pixel
   vec2 pitch = vec2(3.6, 3.1) * unit;
   vec2 dotId = clamp(floor(px / pitch + vec2(1.0, 2.0)), vec2(0.0), vec2(1.0, 3.0));
   vec2 dotCentre = (dotId - vec2(0.5, 1.5)) * pitch;
@@ -86,13 +148,41 @@ void main() {
   float radius = 1.05 * unit;
   float dotMask = on * (1.0 - smoothstep(radius - 0.6, radius + 0.6, d));
 
-  vec3 ink = mix(palette(lum), C3, 0.35) * (0.75 + 0.45 * lum);
+  vec3 ink = mix(palette(lum), u_c3, 0.35) * (0.75 + 0.45 * lum);
   vec3 col = mix(bg, ink, dotMask * clamp(0.55 + level * 0.6, 0.0, 1.0));
   // Fine grain (12) so flat areas don't band.
   col += (hash(frag + fract(u_time) * 97.0) - 0.5) * 0.03;
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
+
+/**
+ * The three looks, one per mode. The page says which with <html data-stage="…">.
+ * - hackathon: 21st.dev "az", braille over a paper swirl, blue → violet → pink.
+ * - presentation: 21st.dev "neon 1", braille over smoke, in deep teal → amber.
+ * - notebook: 21st.dev "Base", a square-pixel dither over smoke, ember red → cream.
+ */
+export type StageLook = "hackathon" | "presentation" | "notebook";
+const LOOKS: Record<StageLook, { look: number; colors: [string, string, string, string] }> = {
+  hackathon: { look: 0, colors: ["#09090B", "#1D4ED8", "#A855F7", "#F0ABFC"] },
+  presentation: { look: 1, colors: ["#020A0B", "#06333A", "#0F8B8D", "#F6B44B"] },
+  notebook: { look: 2, colors: ["#0C0A09", "#7C2D12", "#F25C3B", "#FCE7C3"] }
+};
+
+function rgb(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+export function currentLook(): StageLook {
+  const value = document.documentElement.dataset.stage as StageLook | undefined;
+  return value && value in LOOKS ? value : "hackathon";
+}
+
+/** Sets the look of every transition screen on the page (the mode's colours and pattern). */
+export function setStageLook(look: StageLook): void {
+  if (document.documentElement.dataset.stage !== look) document.documentElement.dataset.stage = look;
+}
 
 function compile(gl: WebGLRenderingContext, type: number, source: string): WebGLShader | null {
   const shader = gl.createShader(type);
@@ -134,6 +224,9 @@ export function startPlasma(canvas: HTMLCanvasElement): () => void {
   const uResolution = gl.getUniformLocation(program, "u_resolution");
   const uTime = gl.getUniformLocation(program, "u_time");
   const uCell = gl.getUniformLocation(program, "u_cell");
+  const uLook = gl.getUniformLocation(program, "u_look");
+  const uColors = ["u_c0", "u_c1", "u_c2", "u_c3"].map((name) => gl.getUniformLocation(program, name));
+  let shown: StageLook | null = null;
 
   const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const start = performance.now() - 8_000;
@@ -160,6 +253,12 @@ export function startPlasma(canvas: HTMLCanvasElement): () => void {
     gl!.uniform2f(uResolution, canvas.width, canvas.height);
     gl!.uniform1f(uTime, (now - start) / 1000);
     gl!.uniform1f(uCell, Math.round(9 * dpr));
+    const look = currentLook();
+    if (look !== shown) {
+      shown = look;
+      gl!.uniform1f(uLook, LOOKS[look].look);
+      LOOKS[look].colors.forEach((hex, index) => gl!.uniform3fv(uColors[index], rgb(hex)));
+    }
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
     if (!still && !document.hidden) frame = requestAnimationFrame(draw);
   }

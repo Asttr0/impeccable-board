@@ -18,11 +18,16 @@
   var roomId = sheet.getAttribute("data-room-id");
   var caps = {};
   var key;
+  var kitId = "";
+  // The page's colours follow the mode (assets/plasma.js reads <html data-stage>).
+  var STAGES = { "hackathon-sprint": "hackathon", "class-presentation": "presentation", "notebook": "notebook" };
+  function stage(id) { document.documentElement.setAttribute("data-stage", STAGES[id] || "hackathon"); }
   if (roomId) {
     ["facilitator", "editor", "viewer"].forEach(function (role) { caps[role] = sheet.getAttribute("data-cap-" + role); });
     key = base64url(crypto.getRandomValues(new Uint8Array(32)));
     // Hand the topic and kit to the notebook. The host's browser encrypts them on first open.
     var kitJson = sheet.getAttribute("data-kit");
+    try { kitId = kitJson ? (JSON.parse(kitJson).id || "") : ""; } catch (e) { kitId = ""; }
     sessionStorage.setItem("impeccable-board:draft:" + roomId, JSON.stringify({
       question: (sessionStorage.getItem("impeccable-board:topic") || "").trim(),
       theme: (sessionStorage.getItem("impeccable-board:theme") || "").trim(),
@@ -30,7 +35,7 @@
     }));
     sessionStorage.removeItem("impeccable-board:topic");
     sessionStorage.removeItem("impeccable-board:theme");
-    try { sessionStorage.setItem(STORE, JSON.stringify({ roomId: roomId, caps: caps, key: key })); } catch (e) {}
+    try { sessionStorage.setItem(STORE, JSON.stringify({ roomId: roomId, caps: caps, key: key, kit: kitId })); } catch (e) {}
   } else {
     var saved = null;
     try { saved = JSON.parse(sessionStorage.getItem(STORE) || "null"); } catch (e) {}
@@ -38,9 +43,12 @@
     roomId = saved.roomId;
     caps = saved.caps;
     key = saved.key;
+    kitId = saved.kit || "";
     sheet.classList.remove("is-hidden");
     if (missing) missing.classList.add("is-hidden");
   }
+
+  stage(kitId);
 
   function link(role) {
     return location.origin + "/r/" + roomId + "#key=" + encodeURIComponent(key) + "&cap=" + encodeURIComponent(caps[role]);

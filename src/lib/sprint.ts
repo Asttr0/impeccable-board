@@ -27,6 +27,14 @@ export function sessionMode(session: SessionState | null | undefined): SessionMo
   return session?.mode ?? modeForKit(session?.recipe);
 }
 
+/**
+ * Modes that use the staged look: animated transition screens, the curtain between phases,
+ * the top bar with phases. (The classic four-step notebook is the only one that doesn't.)
+ */
+export function isStaged(mode: SessionMode | null | undefined): boolean {
+  return mode === "hackathon" || mode === "notebook";
+}
+
 export function nextSprintPhase(current: SessionPhase): SessionPhase | null {
   if (current === "lobby") return "brainstorm";
   // Sessions saved while the sprint still had a separate prototype step.
