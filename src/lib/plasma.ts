@@ -14,28 +14,17 @@ attribute vec2 a_position;
 void main() { gl_Position = vec4(a_position, 0.0, 1.0); }
 `;
 
-const FRAGMENT = `
+const FIELD_FRAGMENT = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
 
-uniform vec2 u_resolution;   // canvas size in device pixels
-uniform float u_time;        // seconds
-uniform float u_cell;        // cell size in device pixels (9 css px)
-uniform float u_look;        // 0 swirl + braille, 1 smoke + braille, 2 smoke + dither
-uniform vec3 u_c0;
-uniform vec3 u_c1;
-uniform vec3 u_c2;
-uniform vec3 u_c3;
-
-vec3 palette(float x) {
-  x = clamp(x, 0.0, 1.0) * 3.0;
-  vec3 c = mix(u_c0, u_c1, smoothstep(0.0, 1.0, clamp(x, 0.0, 1.0)));
-  c = mix(c, u_c2, smoothstep(0.0, 1.0, clamp(x - 1.0, 0.0, 1.0)));
-  return mix(c, u_c3, smoothstep(0.0, 1.0, clamp(x - 2.0, 0.0, 1.0)));
-}
+uniform vec2 u_resolution;   // the canvas, in device pixels
+uniform vec2 u_size;         // this small texture
+uniform float u_time;
+uniform float u_look;
 
 float hash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -88,6 +77,46 @@ float smoke(vec2 frag) {
 
 float field(vec2 frag) {
   return u_look < 0.5 ? swirl(frag) : smoke(frag);
+}
+
+void main() {
+  gl_FragColor = vec4(field(gl_FragCoord.xy * (u_resolution / u_size)), 0.0, 0.0, 1.0);
+}
+`;
+
+const FRAGMENT = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+
+uniform vec2 u_resolution;   // canvas size in device pixels
+uniform float u_time;        // seconds
+uniform float u_cell;        // cell size in device pixels (9 css px)
+uniform float u_look;        // 0 swirl + braille, 1 smoke + braille, 2 smoke + dither
+uniform vec3 u_c0;
+uniform vec3 u_c1;
+uniform vec3 u_c2;
+uniform vec3 u_c3;
+
+vec3 palette(float x) {
+  x = clamp(x, 0.0, 1.0) * 3.0;
+  vec3 c = mix(u_c0, u_c1, smoothstep(0.0, 1.0, clamp(x, 0.0, 1.0)));
+  c = mix(c, u_c2, smoothstep(0.0, 1.0, clamp(x - 1.0, 0.0, 1.0)));
+  return mix(c, u_c3, smoothstep(0.0, 1.0, clamp(x - 2.0, 0.0, 1.0)));
+}
+
+float hash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+// The field, computed once per few pixels in the first pass and smoothly sampled here.
+uniform sampler2D u_field;
+float field(vec2 frag) {
+  return texture2D(u_field, frag / u_resolution).r;
 }
 
 // 4 x 4 ordered-dither threshold for a cell: the 2 x 2 Bayer matrix [0 2; 3 1], nested.
@@ -197,37 +226,67 @@ function compile(gl: WebGLRenderingContext, type: number, source: string): WebGL
   return shader;
 }
 
+function link(gl: WebGLRenderingContext, fragment: string): WebGLProgram | null {
+  const vs = compile(gl, gl.VERTEX_SHADER, VERTEX);
+  const fs = compile(gl, gl.FRAGMENT_SHADER, fragment);
+  const program = gl.createProgram();
+  if (!vs || !fs || !program) return null;
+  gl.attachShader(program, vs);
+  gl.attachShader(program, fs);
+  gl.bindAttribLocation(program, 0, "a_position");
+  gl.linkProgram(program);
+  return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
+}
+
 /**
  * Starts the background on a canvas and returns a stop function. The canvas fills its
  * positioned parent. Pauses while the tab is hidden; one still frame for reduced motion.
+ *
+ * Two passes: the slow field (noise, swirl) is drawn into a small texture, about one texel
+ * per 4 css pixels, then the full-size pass only reads it and draws the dots. So even the
+ * smoke look costs a laptop's GPU very little at full resolution.
  */
 export function startPlasma(canvas: HTMLCanvasElement): () => void {
   const gl = canvas.getContext("webgl", { antialias: false, alpha: false, preserveDrawingBuffer: false, powerPreference: "low-power" });
   const fail = () => { canvas.classList.add("plasma--fallback"); return () => {}; };
   if (!gl) return fail();
-  const vs = compile(gl, gl.VERTEX_SHADER, VERTEX);
-  const fs = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
-  const program = gl.createProgram();
-  if (!vs || !fs || !program) return fail();
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return fail();
-  gl.useProgram(program);
+  const fieldProgram = link(gl, FIELD_FRAGMENT);
+  const program = link(gl, FRAGMENT);
+  if (!fieldProgram || !program) return fail();
 
   // One triangle that covers the whole screen.
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const position = gl.getAttribLocation(program, "a_position");
-  gl.enableVertexAttribArray(position);
-  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-  const uResolution = gl.getUniformLocation(program, "u_resolution");
-  const uTime = gl.getUniformLocation(program, "u_time");
-  const uCell = gl.getUniformLocation(program, "u_cell");
-  const uLook = gl.getUniformLocation(program, "u_look");
-  const uColors = ["u_c0", "u_c1", "u_c2", "u_c3"].map((name) => gl.getUniformLocation(program, name));
-  let shown: StageLook | null = null;
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
+  const f = {
+    resolution: gl.getUniformLocation(fieldProgram, "u_resolution"),
+    size: gl.getUniformLocation(fieldProgram, "u_size"),
+    time: gl.getUniformLocation(fieldProgram, "u_time"),
+    look: gl.getUniformLocation(fieldProgram, "u_look")
+  };
+  const m = {
+    resolution: gl.getUniformLocation(program, "u_resolution"),
+    time: gl.getUniformLocation(program, "u_time"),
+    cell: gl.getUniformLocation(program, "u_cell"),
+    look: gl.getUniformLocation(program, "u_look"),
+    field: gl.getUniformLocation(program, "u_field"),
+    colors: ["u_c0", "u_c1", "u_c2", "u_c3"].map((name) => gl.getUniformLocation(program, name))
+  };
+
+  // The small texture the field is drawn into.
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const framebuffer = gl.createFramebuffer();
+  let texW = 0;
+  let texH = 0;
+
+  let shown: StageLook | null = null;
   const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const start = performance.now() - 8_000;
   let frame = 0;
@@ -235,14 +294,24 @@ export function startPlasma(canvas: HTMLCanvasElement): () => void {
   let dpr = 1;
 
   function resize() {
-    // Real pixel density (capped at 2) so the dots stay crisp; the shader is cheap per pixel.
+    // Real pixel density (capped at 2) so the dots stay crisp.
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
     const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
-      gl!.viewport(0, 0, width, height);
+    }
+    const w = Math.max(1, Math.ceil(canvas.clientWidth / 4));
+    const h = Math.max(1, Math.ceil(canvas.clientHeight / 4));
+    if (w !== texW || h !== texH) {
+      texW = w;
+      texH = h;
+      gl!.bindTexture(gl!.TEXTURE_2D, texture);
+      gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, w, h, 0, gl!.RGBA, gl!.UNSIGNED_BYTE, null);
+      gl!.bindFramebuffer(gl!.FRAMEBUFFER, framebuffer);
+      gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0, gl!.TEXTURE_2D, texture, 0);
+      gl!.bindFramebuffer(gl!.FRAMEBUFFER, null);
     }
   }
 
@@ -250,14 +319,33 @@ export function startPlasma(canvas: HTMLCanvasElement): () => void {
     frame = 0;
     if (stopped) return;
     resize();
-    gl!.uniform2f(uResolution, canvas.width, canvas.height);
-    gl!.uniform1f(uTime, (now - start) / 1000);
-    gl!.uniform1f(uCell, Math.round(9 * dpr));
+    const time = (now - start) / 1000;
     const look = currentLook();
+
+    // Pass 1: the field, small.
+    gl!.bindFramebuffer(gl!.FRAMEBUFFER, framebuffer);
+    gl!.viewport(0, 0, texW, texH);
+    gl!.useProgram(fieldProgram);
+    gl!.uniform2f(f.resolution, canvas.width, canvas.height);
+    gl!.uniform2f(f.size, texW, texH);
+    gl!.uniform1f(f.time, time);
+    gl!.uniform1f(f.look, LOOKS[look].look);
+    gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+
+    // Pass 2: the dots, full size.
+    gl!.bindFramebuffer(gl!.FRAMEBUFFER, null);
+    gl!.viewport(0, 0, canvas.width, canvas.height);
+    gl!.useProgram(program);
+    gl!.activeTexture(gl!.TEXTURE0);
+    gl!.bindTexture(gl!.TEXTURE_2D, texture);
+    gl!.uniform1i(m.field, 0);
+    gl!.uniform2f(m.resolution, canvas.width, canvas.height);
+    gl!.uniform1f(m.time, time);
+    gl!.uniform1f(m.cell, Math.round(9 * dpr));
     if (look !== shown) {
       shown = look;
-      gl!.uniform1f(uLook, LOOKS[look].look);
-      LOOKS[look].colors.forEach((hex, index) => gl!.uniform3fv(uColors[index], rgb(hex)));
+      gl!.uniform1f(m.look, LOOKS[look].look);
+      LOOKS[look].colors.forEach((hex, index) => gl!.uniform3fv(m.colors[index], rgb(hex)));
     }
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
     if (!still && !document.hidden) frame = requestAnimationFrame(draw);
