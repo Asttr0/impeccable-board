@@ -17,7 +17,7 @@ import { loadSparks, nextSpark, type Spark, type SparkDeck } from "../lib/sparks
 import { fetchTemplate, instantiateTemplate, loadTemplates, type CanvasTemplate, type TemplateId } from "../lib/templates";
 import { RoomSocket, type DecryptedEvent } from "../lib/socket";
 import {
-  allIdeas, applyVote, canvasBinding, galleryLayout, IDEA_MARK, isBoardPatch, isStaged, isVote, live, modeForKit, nextNoteSpot, nextSprintPhase,
+  allIdeas, applyVote, boardText, canvasBinding, galleryLayout, IDEA_MARK, isBoardPatch, isStaged, isVote, live, modeForKit, nextNoteSpot, nextSprintPhase,
   presentableBoards, sessionMode, sprintMarkdown, tally, winnerOwner, winnerTitle,
   type BoardOwner, type CanvasBinding, type VoteState
 } from "../lib/sprint";
@@ -543,6 +543,11 @@ export function Room({ roomId, memberId }: { roomId: string; memberId: string })
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
+  function draftTitle(): string {
+    try { return (JSON.parse(sessionStorage.getItem(`impeccable-board:draft:${roomId}`) ?? "null") as { question?: string } | null)?.question ?? ""; }
+    catch { return ""; }
+  }
+
   /** The session's mode; before the host's session exists, the kit they picked on the start page. */
   function roomMode(): SessionMode | null {
     if (session) return sessionMode(session);
@@ -561,7 +566,10 @@ export function Room({ roomId, memberId }: { roomId: string; memberId: string })
     setName(name.trim());
     setError("");
     // The curtain covers the join screen first, then the next screen appears under it.
-    if (isStaged(roomMode())) playCurtain("enter", curtainFor("enter", session, name.trim())!, () => setJoined(true));
+    const label = curtainFor("enter", session, name.trim())!;
+    // A notebook says whose page it is under the greeting.
+    if (roomMode() === "notebook") label.sub = session?.decision.question || draftTitle() || undefined;
+    if (isStaged(roomMode())) playCurtain("enter", label, () => setJoined(true));
     else setJoined(true);
   }
 
@@ -738,7 +746,10 @@ export function Room({ roomId, memberId }: { roomId: string; memberId: string })
       else if (kind === "svg") save(`${slug}.svg`, new Blob([(await exportToSvg({ elements: elements as any, appState, files: files as any, exportPadding: 32 })).outerHTML], { type: "image/svg+xml" }));
       else if (kind === "excalidraw") save(`${slug}.excalidraw`, new Blob([JSON.stringify(excalidrawExportDocument(session, elements, location.origin, files), null, 2)], { type: "application/json" }));
       else if (kind === "json") save(`${slug}.json`, new Blob([JSON.stringify({ ...exportBundle(roomId, session, elements), boards: boardsRef.current, votes: tally(votes) }, null, 2)], { type: "application/json" }));
-      else {
+      else if (sessionMode(session) === "notebook") {
+        const lines = boardText(elements);
+        save(`${slug}.md`, new Blob([`# ${session.decision.question}\n\n${lines.length ? lines.map((line) => `- ${line}`).join("\n") : "The board has no text."}\n`], { type: "text/markdown" }));
+      } else {
         const order = presentableBoards(boardsRef.current, ownersRef.current);
         const owners = { ...ownersRef.current, ...Object.fromEntries(Object.values(presenceRef.current).map((person) => [person.clientId, { name: person.name, color: person.color }])) };
         save(`${slug}.md`, new Blob([sprintMarkdown(session, allIdeas(boardsRef.current, order), owners, tally(votes), winnerTitle(session, boardsRef.current, owners), elements)], { type: "text/markdown" }));
@@ -943,6 +954,7 @@ export function Room({ roomId, memberId }: { roomId: string; memberId: string })
           onRemoveIdea={removeIdea}
           onFocusIdea={focusIdea}
           onReact={react}
+          sceneEmpty={!live(sceneElements).length}
         />
         {spark && sparkDeck && <div className="sprint-spark"><SparkCard spark={spark} kinds={sparkDeck.kinds} onShuffle={() => shakeSpark()} onClose={() => setSpark(null)}
           onPin={sprintLocked ? undefined : () => { placeNote(spark.text, "#ffffff"); setSpark(null); }} /></div>}
