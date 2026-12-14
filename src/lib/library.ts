@@ -24,12 +24,15 @@ export function saveLibrary(items: readonly unknown[]): void {
 }
 
 /** Call when the library panel opens: lets a trip to libraries.excalidraw.com come back here. */
-export function rememberReturn(roomId: string): void {
+export function rememberReturn(roomId: string, memberId?: string): void {
   if (!location.hash.includes("key=")) return;
-  try { localStorage.setItem(returnKey(roomId), JSON.stringify({ hash: location.hash, at: Date.now() })); } catch { /* ignore */ }
+  try { localStorage.setItem(returnKey(roomId), JSON.stringify({ hash: location.hash, member: memberId, at: Date.now() })); } catch { /* ignore */ }
 }
 
 let resumed = false;
+let returningMember: string | null = null;
+/** The member id of the tab that opened the library: the same person, coming back. */
+export function libraryMember(): string | null { return returningMember; }
 /** True when this page load is the way back from the library site: go straight to the board. */
 export function cameBackFromLibrary(): boolean { return resumed; }
 
@@ -45,11 +48,12 @@ export function takeLibraryReturn(roomId: string): boolean {
     try { localStorage.setItem(INCOMING, JSON.stringify({ url, at: Date.now() })); } catch { /* ignore */ }
   }
   try {
-    const stash = JSON.parse(localStorage.getItem(returnKey(roomId)) ?? "null") as { hash?: string; at?: number } | null;
+    const stash = JSON.parse(localStorage.getItem(returnKey(roomId)) ?? "null") as { hash?: string; member?: string; at?: number } | null;
     if (stash?.hash && stash.at && Date.now() - stash.at < HOUR) {
       localStorage.removeItem(returnKey(roomId));
       history.replaceState(null, "", location.pathname + location.search + stash.hash);
       resumed = true;
+      returningMember = typeof stash.member === "string" ? stash.member : null;
     } else {
       history.replaceState(null, "", location.pathname + location.search);
     }

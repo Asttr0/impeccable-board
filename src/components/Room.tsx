@@ -17,7 +17,7 @@ import { loadSparks, nextSpark, type Spark, type SparkDeck } from "../lib/sparks
 import { fetchTemplate, instantiateTemplate, loadTemplates, type CanvasTemplate, type TemplateId } from "../lib/templates";
 import { RoomSocket, type DecryptedEvent } from "../lib/socket";
 import {
-  allIdeas, applyVote, canvasBinding, galleryLayout, IDEA_MARK, isBoardPatch, isVote, live, memberIdFor, modeForKit, nextNoteSpot, nextSprintPhase,
+  allIdeas, applyVote, canvasBinding, galleryLayout, IDEA_MARK, isBoardPatch, isVote, live, modeForKit, nextNoteSpot, nextSprintPhase,
   presentableBoards, sessionMode, sprintMarkdown, tally, winnerOwner, winnerTitle,
   type BoardOwner, type CanvasBinding, type VoteState
 } from "../lib/sprint";
@@ -49,7 +49,7 @@ const SILENT_AFTER_MS = 50_000;
 /** Errors fade out on their own instead of covering the board for the rest of the session. */
 const TOAST_MS = 6000;
 
-export function Room({ roomId }: { roomId: string }) {
+export function Room({ roomId, memberId }: { roomId: string; memberId: string }) {
   const secrets = useMemo(parseRoomSecrets, []);
   const [role, setRole] = useState<RoomRole>("viewer");
   const [status, setStatus] = useState<"connecting" | "online" | "offline">("connecting");
@@ -68,14 +68,14 @@ export function Room({ roomId }: { roomId: string }) {
   const [remoteNotice, setRemoteNotice] = useState("");
   const [presence, setPresence] = useState<Record<string, PresenceState>>({});
   const [ideas, setIdeas] = useState<PrivateIdea[]>(() => {
-    try { return JSON.parse(localStorage.getItem(`impeccable-board:ideas:${roomId}`) ?? "[]") as PrivateIdea[]; }
+    try { return JSON.parse(localStorage.getItem(`impeccable-board:ideas:${roomId}:${memberId}`) ?? "[]") as PrivateIdea[]; }
     catch { return []; }
   });
   const [name, setName] = useState(() => localStorage.getItem("impeccable-board:name") ?? "");
   // Back from the library site with "Add to Excalidraw": skip the name page and the greeting.
   const [joined, setJoined] = useState(() => cameBackFromLibrary() && (localStorage.getItem("impeccable-board:name") ?? "").trim().length >= 2);
   // One id per person per notebook, kept across reloads: it owns their private board and their vote.
-  const clientId = useRef(memberIdFor(roomId));
+  const clientId = useRef(memberId);
   const socketRef = useRef<RoomSocket | undefined>(undefined);
   const apiRef = useRef<any>(null);
   const elementsRef = useRef<any[]>([]);
@@ -317,6 +317,7 @@ export function Room({ roomId }: { roomId: string }) {
   }, [bumpBoards]);
 
   const galleryRefresh = useRef<() => void>(() => undefined);
+  const focusGallery = useRef<() => void>(() => undefined);
   galleryRefresh.current = () => { if (bindingRef.current === "gallery") showBinding(false); };
 
   /** A reaction someone just sent floats up the screen for everyone. */
@@ -446,8 +447,8 @@ export function Room({ roomId }: { roomId: string }) {
   }, [roomId, secrets, handleEvent, batcher, ownBatcher, rollCall]);
 
   useEffect(() => {
-    localStorage.setItem(`impeccable-board:ideas:${roomId}`, JSON.stringify(ideas));
-  }, [ideas, roomId]);
+    localStorage.setItem(`impeccable-board:ideas:${roomId}:${memberId}`, JSON.stringify(ideas));
+  }, [ideas, roomId, memberId]);
 
   useEffect(() => {
     if (!joined || status !== "online") return;
@@ -517,7 +518,7 @@ export function Room({ roomId }: { roomId: string }) {
 
   /** Opens the shape library; remembers this board's link so libraries.excalidraw.com can send you back. */
   function openLibrary() {
-    rememberReturn(roomId);
+    rememberReturn(roomId, clientId.current);
     apiRef.current?.toggleSidebar({ name: "default" });
   }
 
@@ -776,20 +777,22 @@ export function Room({ roomId }: { roomId: string }) {
 
   // A new phase can show a different board: put it on the canvas.
   const spotlight = session?.spotlight;
+  /** Brings the board being discussed into view (also once the canvas is ready, for late joiners). */
+  focusGallery.current = () => {
+    const api = apiRef.current;
+    if (!api || bindingRef.current !== "gallery") return;
+    const order = presentableBoards(boardsRef.current, ownersRef.current);
+    const target = spotlight && order.includes(spotlight) ? spotlight : undefined;
+    const { elements } = galleryLayout(boardsRef.current, order, target);
+    const ids = target ? new Set(live(boardsRef.current[target]).map((element) => element.id)) : null;
+    const subset = ids ? elements.filter((element) => ids.has(element.id)) : elements;
+    if (subset.length) api.scrollToContent(subset, { fitToViewport: true, animate: true, viewportZoomFactor: 0.72, maxZoom: 1.1 });
+  };
   useEffect(() => {
     showBinding(binding !== "gallery");
     if (binding !== "gallery") return;
     // Bring the board being discussed into view.
-    const timer = window.setTimeout(() => {
-      const api = apiRef.current;
-      if (!api) return;
-      const order = presentableBoards(boardsRef.current, ownersRef.current);
-      const target = spotlight && order.includes(spotlight) ? spotlight : undefined;
-      const { elements } = galleryLayout(boardsRef.current, order, target);
-      const ids = target ? new Set(live(boardsRef.current[target]).map((element) => element.id)) : null;
-      const subset = ids ? elements.filter((element) => ids.has(element.id)) : elements;
-      if (subset.length) api.scrollToContent(subset, { fitToViewport: true, animate: true, viewportZoomFactor: 0.72, maxZoom: 1.1 });
-    }, 60);
+    const timer = window.setTimeout(() => focusGallery.current(), 60);
     return () => window.clearTimeout(timer);
   }, [binding, spotlight, showBinding, joined, archiveOwner]);
 
@@ -873,6 +876,7 @@ export function Room({ roomId }: { roomId: string }) {
         if (files.length) api.addFiles(files as any);
         if (pendingRemote.current.size) scheduleRemoteApply();
         window.setTimeout(() => showBinding(true), 0);
+        window.setTimeout(() => focusGallery.current(), 350);
         window.setTimeout(() => void addIncomingLibrary(), 400);
       }}
       onChange={onSceneChange}

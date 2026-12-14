@@ -6,7 +6,8 @@ import "./asset-path";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { Room } from "./components/Room";
-import { takeLibraryReturn } from "./lib/library";
+import { libraryMember, takeLibraryReturn } from "./lib/library";
+import { claimMember } from "./lib/member";
 
 declare const __BUILD_TIME__: string;
 console.info(`[board] canvas built ${__BUILD_TIME__} (three modes)`);
@@ -14,8 +15,11 @@ console.info(`[board] canvas built ${__BUILD_TIME__} (three modes)`);
 const root = document.getElementById("root")!;
 // Back from libraries.excalidraw.com: restore this board's link before it reads its key.
 takeLibraryReturn(root.dataset.roomId!);
-ReactDOM.createRoot(root).render(
-  <React.StrictMode>
-    <Room roomId={root.dataset.roomId!} />
-  </React.StrictMode>
-);
+// Who this tab is (another tab of this browser may already be someone else in this notebook).
+void claimMember(root.dataset.roomId!, libraryMember()).then((memberId) => {
+  ReactDOM.createRoot(root).render(
+    <React.StrictMode>
+      <Room roomId={root.dataset.roomId!} memberId={memberId} />
+    </React.StrictMode>
+  );
+});
