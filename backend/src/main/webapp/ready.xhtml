@@ -13,18 +13,18 @@
     <main class="ready-page plasma-stage">
       <canvas class="plasma" data-plasma="true" aria-hidden="true"></canvas>
       <ui:include src="/WEB-INF/templates/nav.xhtml"/>
-      <ui:fragment rendered="#{ready.available}">
-        <!--
-          The server made the room and its three capabilities (it only keeps their hashes).
-          ready.js makes the secret key in this browser and adds it after the # of each link,
-          so the full links never exist on the server.
-        -->
-        <section class="ready-sheet" data-ready="true"
-                 data-room-id="#{ready.roomId}"
-                 data-cap-facilitator="#{ready.capabilities.facilitator}"
-                 data-cap-editor="#{ready.capabilities.editor}"
-                 data-cap-viewer="#{ready.capabilities.viewer}"
-                 data-kit="#{ready.kitJson}">
+      <!--
+        The server made the room and its three capabilities (it only keeps their hashes).
+        ready.js makes the secret key in this browser and adds it after the # of each link,
+        so the full links never exist on the server. It also keeps them in this tab, so
+        coming Back from the board shows the same links again.
+      -->
+      <section class="ready-sheet#{ready.available ? '' : ' is-hidden'}" data-ready="true"
+                 data-room-id="#{ready.available ? ready.roomId : ''}"
+                 data-cap-facilitator="#{ready.available ? ready.capabilities.facilitator : ''}"
+                 data-cap-editor="#{ready.available ? ready.capabilities.editor : ''}"
+                 data-cap-viewer="#{ready.available ? ready.capabilities.viewer : ''}"
+                 data-kit="#{ready.available ? ready.kitJson : ''}">
           <h1 class="stage-title ready-title"><span class="ready-mask"><span>Invite</span></span> <span class="ready-mask"><span style="--i:1">the team.</span></span></h1>
           <div class="ready-links">
             <div class="ready-link glass">
@@ -51,15 +51,12 @@
           </dialog>
           <p class="no-js form-error">Turn on JavaScript to create the session's secret key.</p>
         </section>
-      </ui:fragment>
-      <ui:fragment rendered="#{not ready.available}">
-        <section class="missing-room">
+        <section class="ready-missing glass#{ready.available ? ' is-hidden' : ''}" data-ready-missing="true">
           <nb:icon name="lock-keyhole" size="42"/>
-          <h1>These links were shown once</h1>
-          <p>For safety, share links are only displayed right after you create a notebook, and the secret key was never sent to the server. If you lost them, start a new notebook.</p>
-          <a class="button button--primary" href="#{request.contextPath}/">Start a notebook</a>
+          <h1 class="stage-title">Links shown once.</h1>
+          <p>The secret key never reaches the server, so these links only live in the tab that made them. Start a new session to get fresh ones.</p>
+          <a class="glint ready-cta" href="#{request.contextPath}/#start">Start a new session<span class="glint__disc" aria-hidden="true"><nb:icon name="arrow-right" size="17"/></span></a>
         </section>
-      </ui:fragment>
     </main>
   </ui:define>
   <ui:define name="scripts">

@@ -213,8 +213,10 @@
   /* The circle: it grows from the centre to cover the screen, then a hole grows from the centre to reveal the next phase. */
   mask-image: radial-gradient(circle var(--hole) at 50% 50%, transparent calc(var(--hole) - 1px), #000 var(--hole));
   animation: curtain-in 520ms cubic-bezier(.7, 0, .2, 1) both; }
-.curtain.is-open { animation: curtain-open 900ms cubic-bezier(.7, 0, .2, 1) forwards; }
-.curtain.is-open .curtain__text, .curtain.is-open .curtain__kicker { transition: transform 900ms cubic-bezier(.7, 0, .2, 1), opacity 500ms ease; transform: scale(1.06); opacity: 0; }
+/* The words leave first; only then does the hole open, so they never sit on top of the next screen. */
+.curtain.is-open { animation: curtain-open 900ms cubic-bezier(.7, 0, .2, 1) 280ms both; }
+.curtain.is-open .curtain__text, .curtain.is-open .curtain__kicker, .curtain.is-open .curtain__bar { transition: transform 260ms ease-in, opacity 220ms ease-in; transform: scale(.97); opacity: 0; }
+.curtain.is-open .curtain__kicker, .curtain.is-open .curtain__bar { animation: none; }
 .curtain__kicker { font-size: clamp(18px, 2vw, 24px); color: #fff; animation: fade 500ms ease .35s both; }
 .curtain__text { max-width: 1200px; font-size: clamp(56px, 10vw, 170px); }
 .curtain--theme .curtain__text { font-size: clamp(40px, 6.6vw, 110px); }

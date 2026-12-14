@@ -23,8 +23,8 @@ const words: Partial<Record<SessionPhase, string>> = {
 
 /** How long the circle takes to cover, how long the words stay, and how long the reveal takes (ms). */
 export const COVER_MS = 520;
-const OPEN_MS = 900;
-const HOLD_MS: Partial<Record<CurtainKind, number>> = { brainstorm: 2300, enter: 650 };
+const OPEN_MS = 1180; // 280ms for the words to leave, then 900ms for the hole
+const HOLD_MS: Partial<Record<CurtainKind, number>> = { brainstorm: 2300, enter: 900 };
 
 function reducedMotion(): boolean {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
