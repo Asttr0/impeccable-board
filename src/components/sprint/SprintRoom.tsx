@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Archive, ArrowLeft, ArrowRight, Check, Crown, Download, EyeOff, FileCode2, FileJson, FileText, Hammer, Home, Image as ImageIcon, Lightbulb, LockKeyhole, MessagesSquare, Plus, Sparkles, Timer, Vote, X, type LucideIcon } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight, Check, Crown, Download, EyeOff, FileCode2, FileJson, FileText, Hammer, Home, Image as ImageIcon, Lightbulb, LockKeyhole, MessagesSquare, Plus, Rocket, Sparkles, Timer, Vote, X, type LucideIcon } from "lucide-react";
 import type { PresenceState, ReactionKind, RoomRole, SessionPhase, SessionState } from "../../../shared/protocol";
 import { highlighterColors } from "../../lib/notes";
 import { reactionCounts, reactionKinds, type ReactionState } from "../../lib/reactions";
@@ -79,6 +79,7 @@ export function SprintRoom(props: SprintRoomProps) {
         <strong className="sprint-bar__name" title={session.decision.question}>{session.decision.question}</strong>
         {hackathon && <Stepper phase={phase} />}
         <div className="sprint-bar__end">
+          {hackathon && isHost && (phase === "develop" || phase === "prototype" || phase === "closed") && <ArchiveDock {...props} order={order} />}
           {hackathon && (phase === "brainstorm" || phase === "develop" || phase === "prototype") && <Countdown endsAt={session.timerEndsAt} canControl={isHost} onSet={props.onTimer} />}
           <Faces people={props.people} status={props.status} />
           {phase === "closed" && (
@@ -103,7 +104,7 @@ export function SprintRoom(props: SprintRoomProps) {
           {props.cursors}
           {hackathon && binding === "own" && session.theme && <div className="theme-tag" key={session.theme}><Sparkles size={15} aria-hidden="true" /><b>{session.theme}</b></div>}
           {hackathon && binding === "main" && session.winner && <WinnerTag session={session} boards={props.boards} owners={props.owners} />}
-          {hackathon && isHost && (phase === "develop" || phase === "prototype" || phase === "closed") && <ArchiveDock {...props} order={order} />}
+          {hackathon && isHost && props.archiveOwner && <ArchiveBanner {...props} />}
           {binding === "gallery" && <GalleryOverlay store={props.store} boards={props.boards} order={order} owners={props.owners} spotlight={session.spotlight} reactions={props.reactions} isHost={isHost && phase === "discuss"} onPick={props.onSpotlight} />}
           {phase === "discuss" && <DiscussDock {...props} order={order} isHost={isHost} />}
           <div className="floaters" aria-hidden="true">
@@ -156,18 +157,24 @@ function SprintLobby({ session, role, people, status, onStart }: SprintRoomProps
 
 /* ---------- Header pieces ---------- */
 
-const stepIcons: Partial<Record<SessionPhase, LucideIcon>> = { brainstorm: Lightbulb, discuss: MessagesSquare, vote: Vote, develop: Hammer };
+const stepIcons: Partial<Record<SessionPhase, LucideIcon>> = { brainstorm: Lightbulb, discuss: MessagesSquare, vote: Vote, develop: Rocket };
 
+/** The phases, centred in the top bar: each keeps its own icon and name; the current one moves a little. */
 function Stepper({ phase }: { phase: SessionPhase }) {
   const current = phase === "prototype" ? "develop" : phase;
   const active = current === "closed" ? sprintPhases.length : sprintPhases.findIndex((item) => item.id === current);
   return (
     <ol className="stepper" aria-label="Sprint phases">
       {sprintPhases.map((item, index) => {
-        const Icon = index < active ? Check : stepIcons[item.id] ?? Sparkles;
+        const Icon = stepIcons[item.id] ?? Sparkles;
+        const state = index === active ? "is-active" : index < active ? "is-done" : "is-next";
         return (
-          <li key={item.id} className={index === active ? "is-active" : index < active ? "is-done" : ""} aria-current={index === active ? "step" : undefined} title={item.label}>
-            <span><Icon size={15} strokeWidth={index < active ? 3 : 2.2} aria-hidden="true" /></span><b>{item.label}</b>
+          <li key={item.id} className={`${state} step--${item.id}`} aria-current={index === active ? "step" : undefined}>
+            <span className="stepper__icon">
+              <Icon size={18} strokeWidth={2.1} aria-hidden="true" />
+              {index < active && <i className="stepper__check" aria-hidden="true"><Check size={9} strokeWidth={4} /></i>}
+            </span>
+            <b>{item.label}</b>
           </li>
         );
       })}
@@ -391,17 +398,11 @@ function ArchiveDock({ order, owners, boards, session, archiveOwner, onArchive }
   const builtFrom = winnerOwner(session.winner);
   if (!order.length) return null;
   return (
-    <div className={`archive-dock ${archiveOwner ? "is-viewing" : ""}`}>
-      {archiveOwner ? (
-        <div className="archive-banner" role="status">
-          <Archive size={15} aria-hidden="true" />
-          <span>{owners[archiveOwner]?.name ?? "Someone"}'s brainstorm board · read-only</span>
-          <button className="cta" onClick={() => onArchive(null)}>Back to the shared board</button>
-        </div>
-      ) : (
-        <button className="archive-toggle" onClick={() => setOpen((value) => !value)} aria-expanded={open}><Archive size={15} /> Archived boards <b>{order.length}</b></button>
-      )}
-      {open && !archiveOwner && (
+    <div className="archive-dock">
+      <button className={`bar-pill archive-toggle ${archiveOwner ? "is-on" : ""}`} onClick={() => setOpen((value) => !value)} aria-expanded={open} title="Archived boards">
+        <Archive size={15} aria-hidden="true" /><span className="archive-toggle__label">Archived</span><b>{order.length}</b>
+      </button>
+      {open && (
         <ul className="archive-list" aria-label="Archived boards">
           {order.map((owner) => (
             <li key={owner}>
@@ -413,6 +414,17 @@ function ArchiveDock({ order, owners, boards, session, archiveOwner, onArchive }
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+function ArchiveBanner({ owners, archiveOwner, onArchive }: SprintRoomProps) {
+  if (!archiveOwner) return null;
+  return (
+    <div className="archive-banner" role="status">
+      <Archive size={15} aria-hidden="true" />
+      <span>{owners[archiveOwner]?.name ?? "Someone"}'s brainstorm board · read-only</span>
+      <button className="cta" onClick={() => onArchive(null)}>Back to the shared board</button>
     </div>
   );
 }

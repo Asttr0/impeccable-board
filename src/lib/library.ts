@@ -29,6 +29,10 @@ export function rememberReturn(roomId: string): void {
   try { localStorage.setItem(returnKey(roomId), JSON.stringify({ hash: location.hash, at: Date.now() })); } catch { /* ignore */ }
 }
 
+let resumed = false;
+/** True when this page load is the way back from the library site: go straight to the board. */
+export function cameBackFromLibrary(): boolean { return resumed; }
+
 /**
  * Runs before the board starts. Handles a #addLibrary=… return: queues the library and puts the
  * board's own #fragment back. Returns true if a library was queued.
@@ -45,6 +49,7 @@ export function takeLibraryReturn(roomId: string): boolean {
     if (stash?.hash && stash.at && Date.now() - stash.at < HOUR) {
       localStorage.removeItem(returnKey(roomId));
       history.replaceState(null, "", location.pathname + location.search + stash.hash);
+      resumed = true;
     } else {
       history.replaceState(null, "", location.pathname + location.search);
     }

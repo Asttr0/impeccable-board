@@ -27,30 +27,49 @@
 .sprint-shell .cta:hover:not(:disabled)::before, .vote-sheet .cta:hover:not(:disabled)::before { opacity: 1; animation: glint-glide 1.9s cubic-bezier(.45, .05, .25, 1) infinite; }
 .sprint-shell .cta:active:not(:disabled), .vote-sheet .cta:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); transition-duration: 120ms; }
 
-/* ---------- Top bar (Lobster Two, icons) ---------- */
-.sprint-bar, .idea-side, .theme-tag, .archive-dock { --lobster: "Lobster Two", "Caveat Variable", cursive; }
-.sprint-bar { position: relative; z-index: 20; padding: 0 12px 0 14px; display: flex; align-items: center; gap: 14px; font-family: var(--lobster); background: linear-gradient(180deg, var(--paper), var(--paper-warm)); border-bottom: 2px solid var(--ink); animation: bar-down 700ms var(--ease) both; }
+/* ---------- Top bar (Playfair Display, icons) ---------- */
+.sprint-shell, .sprint-bar, .idea-side, .theme-tag, .archive-dock { --bar-font: "Playfair Display Variable", "Playfair Display", Georgia, serif; }
+.sprint-bar { position: relative; z-index: 20; padding: 0 12px 0 14px; display: flex; align-items: center; gap: 14px; font-family: var(--bar-font); background: linear-gradient(180deg, var(--paper), var(--paper-warm)); border-bottom: 2px solid var(--ink); animation: bar-down 700ms var(--ease) both; }
 .sprint-bar__mark { flex: none; width: 36px; height: 36px; display: grid; place-items: center; color: white; background: var(--pen); border: 2px solid var(--ink); border-radius: 12px; box-shadow: 2px 2px 0 var(--ink); transform: rotate(-6deg); animation: mark-spin 900ms var(--rise) 200ms both; }
 .sprint-bar__mark svg { animation: twinkle 3.2s ease-in-out infinite; }
-.sprint-bar__name { min-width: 0; max-width: 26vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 23px; font-weight: 700; font-style: italic; letter-spacing: .005em; line-height: 1.1; }
-.sprint-bar__end { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.sprint-bar__name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 23px; font-weight: 700; font-style: italic; letter-spacing: .005em; line-height: 1.1; }
+.sprint-bar__end { flex: 1 1 0; min-width: max-content; display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .sprint-cta { flex: none; }
 @keyframes bar-down { from { transform: translateY(-100%); } }
 @keyframes mark-spin { from { transform: rotate(-200deg) scale(.4); } }
 @keyframes twinkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(.82) rotate(18deg); } }
 
-/* The phases: icons, and the current one opens up to show its name */
-.stepper { margin: 0 auto; padding: 4px; display: flex; align-items: center; gap: 4px; list-style: none; background: rgba(43,45,66,.06); border: 1.5px solid rgba(43,45,66,.14); border-radius: 999px; }
-.stepper li { position: relative; height: 38px; padding: 0 9px; display: flex; align-items: center; gap: 0; color: var(--muted); border-radius: 999px; transition: background 400ms var(--ease), color 400ms var(--ease), gap 400ms var(--ease), padding 400ms var(--ease); }
-.stepper li span { width: 20px; height: 20px; display: grid; place-items: center; }
-.stepper li b { max-width: 0; overflow: hidden; white-space: nowrap; font-size: 19px; font-weight: 700; opacity: 0; transition: max-width 500ms var(--ease), opacity 300ms var(--ease); }
-.stepper li.is-done { color: var(--hl-green-strong); }
-.stepper li.is-done span { color: var(--ink); }
-.stepper li.is-active { padding: 0 16px 0 12px; gap: 8px; color: var(--paper); background: var(--ink); box-shadow: 2px 2px 0 var(--pen); }
-.stepper li.is-active b { max-width: 180px; opacity: 1; }
-.stepper li.is-active span { color: var(--hl-yellow-strong); animation: bob 2.4s ease-in-out infinite; }
-.stepper li:not(.is-active):hover { color: var(--ink); background: rgba(43,45,66,.08); }
-@keyframes bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2px) rotate(-10deg); } }
+/* The phases: centred in the bar, every icon named; the current one is inked and its icon moves a little */
+.stepper { flex: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 22px; list-style: none; }
+.stepper li { position: relative; height: 42px; padding: 0 16px 0 8px; display: flex; align-items: center; gap: 9px; color: var(--muted); border-radius: 999px; white-space: nowrap; transition: background 450ms var(--ease), color 450ms var(--ease), box-shadow 450ms var(--ease); }
+.stepper li + li::before { content: ""; position: absolute; left: -19px; top: 50%; width: 16px; height: 2px; margin-top: -1px; border-radius: 2px; background: rgba(43,45,66,.16); transition: background 450ms var(--ease); }
+.stepper li.is-done + li::before, .stepper li.is-done + li.is-active::before { background: var(--ink); }
+.stepper__icon { position: relative; flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: rgba(43,45,66,.07); transition: background 450ms var(--ease), color 450ms var(--ease); }
+.stepper b { font-size: 19px; font-weight: 700; letter-spacing: .005em; }
+.stepper li.is-done { color: var(--ink); }
+.stepper li.is-done .stepper__icon { color: var(--ink); background: var(--hl-green, #c9f0d3); }
+.stepper__check { position: absolute; right: -3px; bottom: -3px; width: 14px; height: 14px; display: grid; place-items: center; color: white; background: var(--hl-green-strong); border: 1.5px solid var(--paper); border-radius: 50%; animation: pop 450ms var(--rise) both; }
+.stepper li.is-active { color: var(--paper); background: var(--ink); box-shadow: 2px 2px 0 var(--pen); }
+.stepper li.is-active .stepper__icon { color: var(--hl-yellow-strong); background: rgba(255,255,255,.1); }
+.stepper li.is-next b { opacity: .8; }
+/* Small, slow, one per phase */
+.stepper li.is-active svg { transform-origin: 50% 60%; animation: step-bob 2.6s ease-in-out infinite; will-change: transform; }
+.step--brainstorm.is-active svg { animation-name: step-glow; }
+.step--discuss.is-active svg { animation-name: step-chat; }
+.step--vote.is-active svg { animation-name: step-drop; }
+.step--develop.is-active svg { animation-name: step-lift; }
+@keyframes step-bob { 0%, 100% { transform: none; } 50% { transform: translateY(-2px); } }
+@keyframes step-glow { 0%, 100% { transform: scale(1); filter: none; } 50% { transform: scale(1.1); filter: drop-shadow(0 0 4px rgba(255, 214, 92, .9)); } }
+@keyframes step-chat { 0%, 70%, 100% { transform: none; } 78% { transform: translateY(-2px) rotate(-8deg); } 86% { transform: translateY(0) rotate(6deg); } 93% { transform: rotate(-3deg); } }
+@keyframes step-drop { 0%, 100% { transform: none; } 40% { transform: translateY(-3px); } 55% { transform: translateY(1px) scaleY(.94); } 65% { transform: none; } }
+@keyframes step-lift { 0%, 100% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(1.5px, -2.5px) rotate(-6deg); } }
+@media (max-width: 1500px) {
+  .stepper { gap: 14px; }
+  .stepper li + li::before { left: -12px; width: 10px; }
+  .stepper li:not(.is-active) { padding: 0 4px; }
+  .stepper li:not(.is-active) b { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .stepper li.is-active svg { animation: none; } }
 @keyframes draw { from { transform: scaleX(0); } }
 
 .faces { display: flex; align-items: center; padding-left: 8px; transition: opacity 300ms; }
@@ -58,7 +77,7 @@
 .face .avatar { display: block; border-radius: 50%; }
 .face--more { color: var(--ink); background: var(--paper-edge); font-family: var(--display); font-size: 11px; font-weight: 800; }
 .face:hover, .face:focus-visible { z-index: 2; transform: translateY(-3px); }
-.face__tip { position: absolute; top: calc(100% + 10px); left: 50%; z-index: 50; padding: 5px 11px 6px; white-space: nowrap; pointer-events: none; color: var(--paper); background: var(--ink); border-radius: 999px; font-family: var(--lobster); font-size: 16px; font-weight: 700; box-shadow: 2px 2px 0 var(--pen); opacity: 0; transform: translate(-50%, -4px) scale(.92); transition: opacity 180ms ease, transform 260ms var(--rise); }
+.face__tip { position: absolute; top: calc(100% + 10px); left: 50%; z-index: 50; padding: 5px 11px 6px; white-space: nowrap; pointer-events: none; color: var(--paper); background: var(--ink); border-radius: 999px; font-family: var(--bar-font); font-size: 16px; font-weight: 700; box-shadow: 2px 2px 0 var(--pen); opacity: 0; transform: translate(-50%, -4px) scale(.92); transition: opacity 180ms ease, transform 260ms var(--rise); }
 .face__tip::before { content: ""; position: absolute; left: 50%; top: -4px; width: 8px; height: 8px; background: var(--ink); transform: translateX(-50%) rotate(45deg); }
 .face:hover .face__tip, .face:focus-visible .face__tip { opacity: 1; transform: translate(-50%, 0) scale(1); }
 .faces--offline, .faces--connecting { opacity: .45; }
@@ -67,12 +86,12 @@
 .clock-wrap { position: relative; }
 .clock-button { padding: 0; border: 0; background: none; }
 .clock { min-height: 36px; min-width: 36px; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--ink-soft); border: 1.5px dashed var(--ink-soft); border-radius: 999px; font-size: 13px; }
-.clock b { font-family: var(--lobster); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.clock b { font-family: var(--bar-font); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .clock.is-running { color: var(--paper); background: var(--ink); border: 1.5px solid var(--ink); }
 .clock.is-ending { background: var(--pen); animation: tick 1s steps(2) infinite; }
 @keyframes tick { 50% { transform: scale(1.06); } }
 .clock-menu { position: absolute; top: 44px; right: 0; z-index: 40; padding: 6px; display: flex; gap: 4px; background: var(--paper); border: 2px solid var(--ink); border-radius: 999px; box-shadow: 4px 4px 0 var(--ink); animation: pop 360ms var(--rise) both; transform-origin: top right; }
-.clock-menu button { min-width: 40px; height: 32px; padding: 0 8px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; font-family: var(--lobster); font-size: 17px; font-weight: 700; color: var(--ink); }
+.clock-menu button { min-width: 40px; height: 32px; padding: 0 8px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; font-family: var(--bar-font); font-size: 17px; font-weight: 700; color: var(--ink); }
 .clock-menu button:hover { color: var(--paper); background: var(--ink); }
 
 /* ---------- Stage ---------- */
@@ -81,7 +100,7 @@
 .sprint-canvas { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 .sprint-grid { position: absolute; inset: 0; }
 
-.theme-tag { position: absolute; left: 50%; top: 16px; z-index: 9; max-width: min(620px, calc(100% - 180px)); padding: 8px 20px 9px 14px; display: flex; align-items: center; gap: 10px; color: var(--paper); background: var(--ink); border-radius: 999px; box-shadow: 4px 4px 0 var(--pen); transform: translateX(-50%); animation: tag-in 900ms var(--rise) both; pointer-events: none; font-family: var(--lobster); }
+.theme-tag { position: absolute; left: 50%; top: 16px; z-index: 9; max-width: min(620px, calc(100% - 180px)); padding: 8px 20px 9px 14px; display: flex; align-items: center; gap: 10px; color: var(--paper); background: var(--ink); border-radius: 999px; box-shadow: 4px 4px 0 var(--pen); transform: translateX(-50%); animation: tag-in 900ms var(--rise) both; pointer-events: none; font-family: var(--bar-font); }
 .theme-tag svg { flex: none; color: var(--hl-yellow-strong); animation: twinkle 3.2s ease-in-out infinite; }
 .theme-tag b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 21px; font-weight: 700; font-style: italic; }
 .theme-tag--win { box-shadow: 4px 4px 0 var(--hl-green-strong); }
@@ -89,15 +108,15 @@
 @keyframes hammer { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-28deg); } 80% { transform: rotate(6deg); } }
 @keyframes tag-in { from { opacity: 0; transform: translate(-50%, -24px) scale(.9); } }
 
-/* ---------- Your ideas (brainstorm, Lobster Two) ---------- */
-.idea-side { min-height: 0; display: flex; flex-direction: column; font-family: var(--lobster); background: linear-gradient(180deg, var(--paper), var(--paper-warm)); border-left: 2px solid var(--ink); animation: side-in 700ms var(--ease) both; }
+/* ---------- Your ideas (brainstorm, Playfair Display) ---------- */
+.idea-side { min-height: 0; display: flex; flex-direction: column; font-family: var(--bar-font); background: linear-gradient(180deg, var(--paper), var(--paper-warm)); border-left: 2px solid var(--ink); animation: side-in 700ms var(--ease) both; }
 .idea-side header { padding: 18px 18px 10px; display: flex; align-items: center; gap: 10px; }
 .idea-side header i { flex: none; width: 38px; height: 38px; display: grid; place-items: center; color: var(--ink); background: var(--hl-yellow-strong); border: 2px solid var(--ink); border-radius: 50%; box-shadow: 2px 2px 0 var(--ink); animation: glow 2.8s ease-in-out infinite; }
 .idea-side h2 { margin: 0; flex: 1; font-size: 30px; font-weight: 700; font-style: italic; line-height: 1; }
 .idea-side header span { min-width: 32px; height: 32px; padding: 0 9px; display: grid; place-items: center; font-size: 19px; font-weight: 700; color: white; background: var(--pen); border: 2px solid var(--ink); border-radius: 999px; animation: pop 500ms var(--rise) both; }
 .idea-pad { position: relative; margin: 4px 16px 14px; padding: 12px 50px 12px 14px; background: var(--note); border: 2px solid var(--ink); border-radius: 16px; box-shadow: 3px 3px 0 var(--ink); transition: background 300ms, box-shadow 200ms, transform 200ms var(--ease); }
 .idea-pad:focus-within { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--pen); }
-.idea-pad textarea { width: 100%; resize: none; padding: 0; border: 0; outline: none; background: transparent; color: var(--ink); font-family: var(--lobster); font-size: 21px; line-height: 1.15; }
+.idea-pad textarea { width: 100%; resize: none; padding: 0; border: 0; outline: none; background: transparent; color: var(--ink); font-family: var(--bar-font); font-size: 21px; line-height: 1.15; }
 .idea-pad textarea::placeholder { color: rgba(43,45,66,.42); font-style: italic; }
 .idea-pad button { position: absolute; right: 8px; bottom: 8px; width: 34px; height: 34px; display: grid; place-items: center; color: white; background: var(--pen); border: 2px solid var(--ink); border-radius: 50%; transition: transform 300ms var(--rise), background 200ms; }
 .idea-pad button:hover:not(:disabled) { background: var(--ink); transform: rotate(90deg) scale(1.08); }
@@ -106,7 +125,7 @@
 .idea-stack li { position: relative; counter-increment: idea; background: var(--note); border: 1.5px solid rgba(43,45,66,.18); border-radius: 14px; box-shadow: 0 4px 10px rgba(78,62,33,.12); transform: rotate(var(--tilt)); transition: transform 300ms var(--rise), box-shadow 300ms; animation: note-in 600ms var(--rise) both; }
 .idea-stack li::before { content: counter(idea); position: absolute; left: 10px; top: 10px; width: 22px; height: 22px; display: grid; place-items: center; font-size: 14px; font-weight: 700; color: var(--paper); background: var(--ink); border-radius: 50%; }
 .idea-stack li:hover { transform: rotate(0) translateY(-3px); box-shadow: 0 12px 20px rgba(78,62,33,.2); }
-.idea-stack__text { width: 100%; padding: 9px 30px 11px 40px; text-align: left; border: 0; background: none; color: var(--ink); font-family: var(--lobster); font-size: 20px; font-weight: 400; line-height: 1.15; overflow-wrap: anywhere; }
+.idea-stack__text { width: 100%; padding: 9px 30px 11px 40px; text-align: left; border: 0; background: none; color: var(--ink); font-family: var(--bar-font); font-size: 20px; font-weight: 400; line-height: 1.15; overflow-wrap: anywhere; }
 .idea-stack__x { position: absolute; right: 6px; top: 6px; width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--ink-soft); opacity: 0; transition: opacity 200ms, background 200ms; }
 .idea-stack li:hover .idea-stack__x, .idea-stack__x:focus-visible { opacity: 1; }
 .idea-stack__x:hover { color: white; background: var(--pen); }
@@ -240,22 +259,23 @@
 .vote-note--new { border: 1.5px dashed var(--line); color: var(--pen); }
 .vote-empty { margin: 0 0 14px; color: var(--muted); }
 
-/* Host: archived boards while building */
-.archive-dock { position: absolute; left: 16px; top: 16px; z-index: 12; display: grid; justify-items: start; gap: 8px; }
-.archive-toggle { min-height: 38px; padding: 0 12px; display: inline-flex; align-items: center; gap: 7px; font-family: var(--lobster); font-size: 18px; font-weight: 700; color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: 999px; box-shadow: 3px 3px 0 var(--ink); }
-.archive-toggle b { min-width: 20px; padding: 0 6px; font-size: 11px; color: white; background: var(--ink); border-radius: 999px; }
-.archive-list { width: 280px; max-height: 50vh; margin: 0; padding: 6px; overflow: auto; list-style: none; background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; box-shadow: 4px 4px 0 var(--ink); }
+/* Host: archived boards while building. A pill in the top bar, so it never sits on the canvas tools. */
+.archive-dock { position: relative; flex: none; }
+.archive-toggle { min-height: 36px; padding: 0 8px 0 11px; display: inline-flex; align-items: center; gap: 7px; font-family: var(--bar-font); font-size: 16px; font-weight: 700; color: var(--ink); background: transparent; border: 1.5px solid var(--ink); border-radius: 999px; transition: background 200ms, color 200ms; }
+.archive-toggle:hover, .archive-toggle[aria-expanded="true"], .archive-toggle.is-on { color: var(--paper); background: var(--ink); }
+.archive-toggle b { min-width: 20px; height: 20px; padding: 0 6px; display: grid; place-items: center; font-family: var(--display); font-size: 11px; color: var(--paper); background: var(--pen); border-radius: 999px; }
+.archive-list { position: absolute; right: 0; top: calc(100% + 10px); z-index: 40; width: 280px; max-height: 50vh; margin: 0; padding: 6px; overflow: auto; list-style: none; background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; box-shadow: 4px 4px 0 var(--ink); }
 .archive-list button { width: 100%; padding: 8px 10px; display: grid; gap: 2px; text-align: left; color: var(--ink); background: none; border: 0; border-radius: 6px; }
 .archive-list button:hover { background: var(--hl-yellow); }
 .archive-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
-.archive-banner { padding: 6px 6px 6px 14px; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: var(--paper); background: var(--ink); border-radius: 999px; box-shadow: 3px 3px 0 var(--hl-yellow-strong); }
+.archive-banner { position: absolute; left: 50%; top: 16px; z-index: 12; transform: translateX(-50%); white-space: nowrap; padding: 6px 6px 6px 14px; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: var(--paper); background: var(--ink); border-radius: 999px; box-shadow: 3px 3px 0 var(--hl-yellow-strong); }
 .archive-banner .cta { min-height: 32px; padding: 0 14px; font-size: 13px; }
 
 .sprint-spark { position: fixed; top: 64px; right: 340px; z-index: 30; }
 
 /* ---------- Small screens ---------- */
 @media (max-width: 1100px) {
-  .sprint-bar__name { max-width: 16vw; }
+  .archive-toggle__label { display: none; }
 }
 @media (max-width: 760px) {
   .sprint-bar { gap: 10px; padding: 0 10px; }
@@ -282,6 +302,6 @@
 
 /* The ink version of the glint button, for the paper top bar: a warm light glides across. */
 .glint--ink { --spot: rgba(244,157,55,.6); color: var(--paper); border-color: var(--ink); background: linear-gradient(180deg, #4a4d6a 0%, #2b2d42 48%, #1f2134 52%, #33364f 100%);
-  box-shadow: 2px 2px 0 var(--pen), inset 0 1px 0 rgba(255,255,255,.22); font-family: var(--lobster); font-size: 19px; font-weight: 700; }
+  box-shadow: 2px 2px 0 var(--pen), inset 0 1px 0 rgba(255,255,255,.22); font-family: var(--bar-font); font-size: 19px; font-weight: 700; }
 .glint--ink .glint__disc { width: 30px; height: 30px; }
 @media (hover: hover) { .glint--ink:hover:not(:disabled) { box-shadow: 3px 3px 0 var(--pen), inset 0 1px 0 rgba(255,255,255,.22); } }

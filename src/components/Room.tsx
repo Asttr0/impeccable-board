@@ -22,7 +22,7 @@ import {
   type BoardOwner, type CanvasBinding, type VoteState
 } from "../lib/sprint";
 import { Plasma } from "./sprint/Plasma";
-import { fetchLibrary, INCOMING_LIBRARY_KEY, rememberReturn, savedLibrary, saveLibrary, takeIncomingLibrary } from "../lib/library";
+import { fetchLibrary, INCOMING_LIBRARY_KEY, rememberReturn, savedLibrary, saveLibrary, takeIncomingLibrary, cameBackFromLibrary } from "../lib/library";
 import { Curtain, curtainFor, usePhaseCurtain } from "./sprint/Curtain";
 import { SprintRoom } from "./sprint/SprintRoom";
 import { Brand } from "./Brand";
@@ -72,7 +72,8 @@ export function Room({ roomId }: { roomId: string }) {
     catch { return []; }
   });
   const [name, setName] = useState(() => localStorage.getItem("impeccable-board:name") ?? "");
-  const [joined, setJoined] = useState(false);
+  // Back from the library site with "Add to Excalidraw": skip the name page and the greeting.
+  const [joined, setJoined] = useState(() => cameBackFromLibrary() && (localStorage.getItem("impeccable-board:name") ?? "").trim().length >= 2);
   // One id per person per notebook, kept across reloads: it owns their private board and their vote.
   const clientId = useRef(memberIdFor(roomId));
   const socketRef = useRef<RoomSocket | undefined>(undefined);
