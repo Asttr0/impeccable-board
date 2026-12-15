@@ -90,7 +90,6 @@ export function Curtain({ curtain }: { curtain: CurtainState | null }) {
   return (
     <div className={`curtain plasma-stage ${theme ? "curtain--theme" : ""} ${curtain.stage === "open" ? "is-open" : ""}`} key={curtain.key} role="status" aria-live="polite">
       <Plasma />
-      <span className="curtain__ring" aria-hidden="true" />
       {curtain.sub && <p className="stage-sub curtain__kicker">{curtain.sub}</p>}
       <h2 className="stage-title curtain__text">
         {curtain.text.split(/\s+/).filter(Boolean).map((word, index) => <span className="word-mask" key={`${word}-${index}`}><span style={{ "--i": index } as React.CSSProperties}>{word}</span></span>)}
