@@ -18,6 +18,7 @@
   <ui:define name="head">
     <!-- Decides before first paint whether the opening scene plays (first visit of the tab, motion allowed). -->
     <h:outputScript library="js" name="splash-gate.js"/>
+    <link rel="stylesheet" href="#{request.contextPath}/assets/backdrop.css?v=#{build.stamp}"/>
     <h:outputStylesheet library="css" name="hero.css"/>
   </ui:define>
 

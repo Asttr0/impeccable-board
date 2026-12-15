@@ -90,19 +90,6 @@ a { color: inherit; }
 .expiry-select select { border: 0; color: inherit; background: transparent; font-size: 13px; font-weight: 650; }
 
 
-.how { padding: 100px max(5vw, calc((100vw - 1260px) / 2)); display: grid; grid-template-columns: .85fr 1.15fr; gap: 70px; background: var(--paper); border-top: 2px solid var(--ink); background-image: linear-gradient(90deg, transparent 0 58px, var(--margin) 58px 60px, transparent 60px); }
-.how h2 { margin: 0 0 16px; font-family: var(--hand); font-size: clamp(48px, 5.4vw, 78px); line-height: .92; }
-.how__intro p { max-width: 440px; color: var(--ink-soft); font-size: 17px; line-height: 1.6; }
-.phase-list { margin: 0; padding: 0; list-style: none; }
-.phase-list li { min-height: 84px; display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 14px; border-bottom: 2px solid var(--rule); }
-.phase-list__number { width: 44px; height: 44px; display: grid; place-items: center; font-family: var(--hand); font-size: 30px; font-weight: 700; border: 2px solid var(--ink); border-radius: 50%; }
-.phase-list li:nth-child(1) .phase-list__number { background: var(--hl-yellow); }
-.phase-list li:nth-child(2) .phase-list__number { background: var(--hl-pink); }
-.phase-list li:nth-child(3) .phase-list__number { background: var(--hl-green); }
-.phase-list li:nth-child(4) .phase-list__number { background: var(--hl-blue); }
-.phase-list div { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
-.phase-list strong { font-family: var(--hand); font-size: 34px; }
-.phase-list div span { color: var(--ink-soft); font-size: 14px; text-align: right; }
 .landing__footer { min-height: 110px; padding: 28px 5vw; display: flex; align-items: center; justify-content: space-between; border-top: 2px solid var(--ink); background: var(--paper-warm); }
 .landing__footer p { color: var(--muted); font-size: 13px; }
 
@@ -131,9 +118,6 @@ a { color: inherit; }
 @media (max-width: 780px) {
   .landing__nav { height: 70px; padding: 0 20px; }
   .landing__nav .nav-link { display: none; }
-  .how { padding: 70px 20px 70px 80px; grid-template-columns: 1fr; gap: 30px; }
-  .phase-list div { flex-direction: column; gap: 2px; }
-  .phase-list div span { text-align: left; }
   .landing__footer { padding: 28px 20px; flex-direction: column; gap: 14px; text-align: center; }
   .share-sheet { padding: 22px 18px; }
   .share-link { grid-template-columns: 24px 1fr; padding: 10px 0; }
