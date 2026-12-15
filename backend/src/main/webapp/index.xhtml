@@ -114,18 +114,44 @@
         </div>
       </section>
 
-      <section id="how-it-works" class="how" aria-labelledby="how-title">
+      <!-- How it works follows the chosen mode (html[data-stage], set by page.js). -->
+      <section id="how-it-works" class="how" aria-labelledby="how-title" data-reveal="true">
         <h2 id="how-title" class="how__title">How it works</h2>
-        <p class="how__lede">A hackathon sprint, from theme to prototype.</p>
-        <ol class="steps" data-reveal="true">
-          <ui:repeat value="#{steps.all}" var="step" varStatus="s">
-            <li class="step" style="--i:#{s.index}">
-              <span class="step__num" aria-hidden="true">#{step.number}</span>
-              <strong>#{step.title}</strong>
-              <span>#{step.copy}</span>
-            </li>
-          </ui:repeat>
-        </ol>
+
+        <div class="flow flow--hackathon">
+          <p class="how__lede">A hackathon sprint, from theme to prototype.</p>
+          <ol class="steps">
+            <ui:repeat value="#{steps.all}" var="step" varStatus="s">
+              <li class="step" style="--i:#{s.index}">
+                <span class="step__num" aria-hidden="true">#{step.number}</span>
+                <strong>#{step.title}</strong>
+                <span>#{step.copy}</span>
+              </li>
+            </ui:repeat>
+          </ol>
+        </div>
+
+        <div class="flow flow--presentation">
+          <p class="how__lede">A class presentation, from brief to finished deck.</p>
+          <ol class="steps">
+            <ui:repeat value="#{steps.presentation}" var="step" varStatus="s">
+              <li class="step" style="--i:#{s.index}">
+                <span class="step__num" aria-hidden="true">#{step.number}</span>
+                <strong>#{step.title}</strong>
+                <span>#{step.copy}</span>
+              </li>
+            </ui:repeat>
+          </ol>
+        </div>
+
+        <div class="flow flow--notebook">
+          <p class="how__lede">No steps, no timer.</p>
+          <div class="blank">
+            <strong>A blank notebook</strong>
+            <span>Open it, share the link, and start writing and drawing with your friends right away.</span>
+            <a class="blank__go" href="#create">Start a notebook</a>
+          </div>
+        </div>
       </section>
 
       <footer class="foot">

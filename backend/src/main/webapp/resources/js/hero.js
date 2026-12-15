@@ -16,6 +16,7 @@
   choose(document.querySelectorAll("[data-mode-choice]"));
   examples(document.querySelector("[data-topic]"));
   reveal(document.querySelectorAll("[data-reveal]"));
+  startHere(document.querySelectorAll("a[href='#create']"));
 
   /* The title and the lights drift a little with the pointer. */
   function parallax(el) {
@@ -115,6 +116,20 @@
     topic.addEventListener("input", function () { if (!topic.value) resume(); });
     topic.placeholder = "";
     timer = setTimeout(step, root.classList.contains("splash-on") ? 4600 : 2400);
+  }
+
+  /* "Start a notebook" goes back up to the form and puts the cursor in the name. */
+  function startHere(links) {
+    var topic = document.querySelector("[data-topic]");
+    var hero = document.querySelector("[data-hero]");
+    if (!topic || !hero) return;
+    links.forEach(function (link) {
+      link.addEventListener("click", function (event) {
+        event.preventDefault();
+        hero.scrollIntoView({ behavior: still ? "auto" : "smooth" });
+        setTimeout(function () { topic.focus({ preventScroll: true }); }, still ? 0 : 650);
+      });
+    });
   }
 
   /* The steps come in one by one the first time they scroll into view. */
