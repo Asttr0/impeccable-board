@@ -148,7 +148,8 @@
     });
   }
 
-  /* The steps come in one by one the first time they scroll into view. */
+  /* How it works plays its entrance when it scrolls into view. Picking another mode while
+     it is off screen resets it, so the new steps come in when you scroll down to them. */
   function reveal(items) {
     if (!items.length) return;
     if (still || !("IntersectionObserver" in window)) {
@@ -156,13 +157,18 @@
       return;
     }
     root.classList.add("can-reveal");
+    var visible = new Map();
     var seen = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add("is-in");
-        seen.unobserve(entry.target);
+        visible.set(entry.target, entry.isIntersecting);
+        if (entry.isIntersecting) entry.target.classList.add("is-in");
       });
-    }, { threshold: 0.25 });
+    }, { threshold: 0.2 });
     items.forEach(function (el) { seen.observe(el); });
+    document.querySelectorAll("[data-mode-choice]").forEach(function (input) {
+      input.addEventListener("change", function () {
+        items.forEach(function (el) { if (!visible.get(el)) el.classList.remove("is-in"); });
+      });
+    });
   }
 })();

@@ -144,7 +144,7 @@ html:has(body.royal-body), body.royal-body { background: var(--night); }
 .royal .flash-messages { margin: 10px 0 0; }
 
 .promises { margin: 22px 0 0; font-size: 16px; font-style: italic; color: var(--haze); }
-.promises i, .foot i { display: inline-block; width: 5px; height: 5px; margin: 0 14px 2px; rotate: 45deg; background: var(--accent); vertical-align: middle; }
+.promises i { display: inline-block; width: 5px; height: 5px; margin: 0 14px 2px; rotate: 45deg; background: var(--accent); vertical-align: middle; }
 
 /* ---------- How it works: the chosen mode's own flow ---------- */
 .how { position: relative; padding: clamp(84px, 12vh, 136px) 6vw 40px; text-align: center; }
@@ -185,8 +185,9 @@ html.can-reveal .how:not(.is-in) :is(.flow, .how__title) { opacity: 0; }
 @keyframes grow-down { from { transform: scaleY(0); } }
 
 .foot { padding: 70px 20px 56px; text-align: center; }
-.foot__flourish { display: block; width: 140px; height: auto; margin: 0 auto 18px; opacity: .65; }
-.foot p { margin: 0; font-size: 16px; color: var(--haze); }
+.foot__flourish { display: block; width: 200px; height: auto; margin: 0 auto 22px; opacity: .75; }
+.foot i { display: inline-block; width: 6px; height: 6px; margin: 0 16px 3px; rotate: 45deg; background: var(--accent); vertical-align: middle; }
+.foot p { margin: 0; font-size: 18.5px; color: var(--haze); }
 
 /* ---------- Short screens: keep the whole choice above the fold ---------- */
 @media (min-width: 721px) and (max-height: 780px) {
@@ -236,7 +237,7 @@ html.can-reveal .how:not(.is-in) :is(.flow, .how__title) { opacity: 0; }
   .steps { grid-template-columns: 1fr; gap: 26px; max-width: 420px; margin-top: 44px; text-align: left; }
   .blank { padding: 40px 26px 38px; }
   .foot { padding: 56px 36px 50px; }
-  .foot p { line-height: 2; }
+  .foot p { font-size: 17px; line-height: 2; }
   .foot :is(a, span) { white-space: nowrap; }
   .steps::before { left: 21px; right: auto; top: 22px; bottom: 22px; width: 1px; height: auto; background: linear-gradient(transparent, var(--gold) 8%, var(--gold) 92%, transparent); transform-origin: top; }
   .how.is-in .flow .steps::before { animation-name: grow-down; }
