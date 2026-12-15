@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 // Vite only builds the canvas island and the shared fonts, with stable names
 // that the Faces templates link to: assets/room.js, assets/room.css, assets/fonts.css,
 // and assets/plasma.js + assets/plasma.css for the invite page's animated background.
+// assets/backdrop.js starts the same background behind the landing hero.
 export default defineConfig({
   plugins: [react()],
   // Printed in the browser console, so you can tell which canvas build a deployment serves.
@@ -13,7 +14,7 @@ export default defineConfig({
     sourcemap: true,
     manifest: true,
     rollupOptions: {
-      input: { room: "src/room.ts", fonts: "src/fonts.ts", plasma: "src/plasma.ts" },
+      input: { room: "src/room.ts", fonts: "src/fonts.ts", plasma: "src/plasma.ts", backdrop: "src/backdrop.ts" },
       output: {
         entryFileNames: "assets/[name].js",
         // Vite's preload helper gets its own chunk, so no chunk imports an entry (room.js) back.

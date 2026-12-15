@@ -49,23 +49,40 @@
     }
   });
 
-  // The three modes: the hackathon asks for a theme too.
+  // The three modes: radio cards whose choice is copied into the Faces field (#mode).
+  // The hackathon asks for a theme too. <html data-stage> lets the background follow the mode.
   var labels = { "hackathon-sprint": "Name your session", "class-presentation": "What's the talk about?", notebook: "Name your notebook" };
+  var STAGES = { "hackathon-sprint": "hackathon", "class-presentation": "presentation", notebook: "notebook" };
+  var field = form.querySelector("[data-mode-field]");
+  var choices = form.querySelectorAll("[data-mode-choice]");
   function mode() {
-    var checked = form.querySelector(".modes input:checked");
-    return checked ? checked.value : "hackathon-sprint";
+    return (field && field.value) || "hackathon-sprint";
   }
   function applyMode() {
     var current = mode();
     form.setAttribute("data-mode", current);
+    stage(STAGES[current] || "hackathon");
     if (nameLabel) nameLabel.textContent = labels[current] || "Name your session";
     if (themeRow) themeRow.hidden = current !== "hackathon-sprint";
   }
-  if (!form.querySelector(".modes input:checked")) {
-    var first = form.querySelector(".modes input");
-    if (first) first.checked = true;
+  // The background changes look while it is dimmed (hero.css), not before.
+  var staged = false, stageTimer = 0;
+  function stage(look) {
+    clearTimeout(stageTimer);
+    var set = function () { document.documentElement.setAttribute("data-stage", look); };
+    if (!staged || window.matchMedia("(prefers-reduced-motion: reduce)").matches) set();
+    else stageTimer = setTimeout(set, 220);
+    staged = true;
   }
-  form.querySelectorAll(".modes input").forEach(function (input) { input.addEventListener("change", applyMode); });
+  if (field && !STAGES[field.value]) field.value = "hackathon-sprint";
+  choices.forEach(function (input) {
+    input.checked = input.value === mode();
+    input.addEventListener("change", function () {
+      if (!input.checked || !field) return;
+      field.value = input.value;
+      applyMode();
+    });
+  });
   applyMode();
 
   var error = form.querySelector("[data-topic-error]");
