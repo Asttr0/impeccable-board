@@ -6,6 +6,8 @@
                 xmlns:f="jakarta.faces.core"
                 xmlns:p="jakarta.faces.passthrough"
                 xmlns:nb="jakarta.faces.composite/nb">
+  <ui:param name="bodyClass" value="royal-body"/>
+
   <ui:define name="metadata">
     <f:metadata>
       <f:viewParam name="kit" value="#{landing.kitParam}"/>
@@ -20,193 +22,122 @@
   </ui:define>
 
   <ui:define name="body">
-    <main class="landing">
+    <main class="royal">
       <!--
-        Opening scene: the word is traced in outline on a page of ink, a highlighter
-        sweeps through it, then the page opens from the centre onto the hero.
+        Opening scene: the name is traced in outline, filled in and given its pink shadow,
+        a flourish opens under it, then the page opens from the centre onto the hero.
         Pure CSS; it only shows when splash-gate.js marked <html> and it removes itself.
       -->
       <div class="splash" aria-hidden="true">
         <div class="splash__word">
-          <span class="splash__outline">BRAINSTORM</span>
-          <span class="splash__fill">BRAINSTORM</span>
+          <span class="splash__outline">IMPECCABLE<br/>BOARD</span>
+          <span class="splash__fill">IMPECCABLE<br/>BOARD</span>
         </div>
-        <p class="splash__caption">sealed in your browser</p>
+        <img class="splash__flourish" src="#{resource['img:flourish.png']}" alt=""/>
       </div>
 
-      <ui:include src="/WEB-INF/templates/nav.xhtml"/>
+      <section class="hero" data-hero="true" aria-labelledby="hero-title">
+        <!-- The transition screens' braille background (assets/backdrop.js), under a veil. -->
+        <canvas class="backdrop" data-plasma="true" aria-hidden="true"></canvas>
+        <div class="veil" aria-hidden="true"></div>
+        <div class="hero__frame" aria-hidden="true"></div>
 
-      <section class="stage" data-stage="true" aria-labelledby="hero-title">
-        <!-- The giant word. The twin under it is the same word in outline, shown only inside the lens. -->
-        <div class="layer layer--word layer--base">
-          <h1 id="hero-title" class="mast">
-            <span class="sr-only">Brainstorm together, privately.</span>
-            <span class="mast__line mast__line--first" aria-hidden="true">
-              <span class="mast__drift">
-                <span class="mast__mask"><span style="--i:0">B</span></span><span class="mast__mask"><span style="--i:1">R</span></span><span class="mast__mask"><span style="--i:2">A</span></span><span class="mast__mask"><span style="--i:3">I</span></span><span class="mast__mask"><span style="--i:4">N</span></span>
-              </span>
-            </span>
-            <span class="mast__line mast__line--last" aria-hidden="true">
-              <span class="mast__drift">
-                <span class="mast__mask"><span style="--i:4">S</span></span><span class="mast__mask"><span style="--i:3">T</span></span><span class="mast__mask"><span style="--i:2">O</span></span><span class="mast__mask"><span style="--i:1">R</span></span><span class="mast__mask"><span style="--i:0">M</span></span>
-              </span>
-            </span>
+        <header class="topbar">
+          <nb:brand/>
+          <nav class="topbar__links" aria-label="Main">
+            <a href="#how-it-works">How it works</a>
+            <a href="https://github.com/Asttr0/impeccable-board" target="_blank" rel="noreferrer">Source</a>
+          </nav>
+        </header>
+
+        <div class="hero__body">
+          <h1 id="hero-title" class="title">
+            <span class="sr-only">Impeccable Board</span>
+            <span class="title__line title__line--a" aria-hidden="true"><span class="title__mask"><span style="--i:0">I</span></span><span class="title__mask"><span style="--i:1">M</span></span><span class="title__mask"><span style="--i:2">P</span></span><span class="title__mask"><span style="--i:3">E</span></span><span class="title__mask"><span style="--i:4">C</span></span><span class="title__mask"><span style="--i:5">C</span></span><span class="title__mask"><span style="--i:6">A</span></span><span class="title__mask"><span style="--i:7">B</span></span><span class="title__mask"><span style="--i:8">L</span></span><span class="title__mask"><span style="--i:9">E</span></span></span>
+            <span class="title__line title__line--b" aria-hidden="true"><span class="title__mask"><span style="--i:3">B</span></span><span class="title__mask"><span style="--i:4">O</span></span><span class="title__mask"><span style="--i:5">A</span></span><span class="title__mask"><span style="--i:6">R</span></span><span class="title__mask"><span style="--i:7">D</span></span></span>
           </h1>
-        </div>
-        <div class="layer layer--word layer--twin" aria-hidden="true">
-          <div class="mast mast--outline">
-            <span class="mast__line mast__line--first"><span class="mast__drift"><span class="mast__mask"><span>B</span></span><span class="mast__mask"><span>R</span></span><span class="mast__mask"><span>A</span></span><span class="mast__mask"><span>I</span></span><span class="mast__mask"><span>N</span></span></span></span>
-            <span class="mast__line mast__line--last"><span class="mast__drift"><span class="mast__mask"><span>S</span></span><span class="mast__mask"><span>T</span></span><span class="mast__mask"><span>O</span></span><span class="mast__mask"><span>R</span></span><span class="mast__mask"><span>M</span></span></span></span>
-          </div>
-        </div>
+          <img class="flourish" src="#{resource['img:flourish.png']}" alt=""/>
+          <p class="tagline">Brainstorm together, privately.</p>
 
-        <!-- The notebook page standing in front of the word, and its sealed twin. -->
-        <div class="layer layer--sheet layer--base">
-          <figure class="sheet" aria-label="An example notebook page with four ideas">
-            <span class="sheet__tape" aria-hidden="true"></span>
-            <figcaption class="sheet__title">Final-year project ideas</figcaption>
-            <ul class="sheet__notes">
-              <ui:repeat value="#{hero.notes}" var="note">
-                <li class="sheet__note sheet__note--#{note.color}">#{note.text}<h:panelGroup rendered="#{note.reaction ne null}"><em>#{note.reaction}</em></h:panelGroup></li>
-              </ui:repeat>
-            </ul>
-            <div class="sheet__plan">
-              <b>The plan</b>
-              <ul>
-                <ui:repeat value="#{hero.tasks}" var="task">
-                  <li class="#{task.done ? 'is-done' : ''}"><i aria-hidden="true"></i>#{task.text}<span>#{task.due}</span></li>
+          <!--
+            The "start a session" form. The three modes are the centrepiece: plain radios
+            whose labels are the cards; page.js copies the choice into the Faces field.
+            The name and theme fields have no name attribute, so the browser never sends
+            them: page.js keeps them in sessionStorage and the board encrypts them on first open.
+          -->
+          <h:form id="create" styleClass="create" prependId="false" p:data-mode="#{landing.kitId}">
+            <h:inputHidden id="mode" value="#{landing.kitId}" p:data-mode-field="true"/>
+            <fieldset class="modes">
+              <legend class="sr-only">Choose a mode</legend>
+              <ul class="modes__list">
+                <ui:repeat value="#{kits.all}" var="kit" varStatus="s">
+                  <li class="mode mode--#{kit.id}" style="--i:#{s.index}">
+                    <input type="radio" name="mode-choice" id="mode-#{kit.id}" value="#{kit.id}" class="mode__input" data-mode-choice="true"/>
+                    <label for="mode-#{kit.id}" class="mode__card" data-tilt="true">
+                      <span class="mode__gem" aria-hidden="true"></span>
+                      <span class="mode__num" aria-hidden="true">0#{s.index + 1}</span>
+                      <span class="mode__name">#{kit.id eq 'hackathon-sprint' ? 'Hackathon' : kit.name}</span>
+                      <span class="mode__copy">#{kit.description}</span>
+                    </label>
+                  </li>
                 </ui:repeat>
               </ul>
+            </fieldset>
+
+            <div class="panel">
+              <div class="field field--name">
+                <label for="question" data-name-label="true">Name your session</label>
+                <textarea id="question" placeholder="#{hero.examples[0]}" maxlength="120" rows="1"
+                          data-topic="true" data-examples="#{hero.exampleLines}"></textarea>
+              </div>
+              <div class="field field--theme" data-theme-row="true">
+                <label for="theme">Theme</label>
+                <input id="theme" type="text" maxlength="160" autocomplete="off" data-theme="true"
+                       placeholder="A greener campus"/>
+              </div>
+              <div class="field field--keep">
+                <label for="keep">Keep it</label>
+                <h:selectOneMenu id="keep" value="#{landing.expiryHours}">
+                  <f:selectItems value="#{landing.expiries}" var="expiry" itemValue="#{expiry.hours}" itemLabel="#{expiry.label}"/>
+                </h:selectOneMenu>
+              </div>
+              <h:commandButton id="start" value="Start" action="#{landing.create}" styleClass="start js-only"
+                               p:data-create="true"/>
             </div>
-            <span class="sheet__cursor" aria-hidden="true">Sam</span>
-          </figure>
+            <p class="no-js form-error">Turn on JavaScript: the session is encrypted in the browser before anything is saved.</p>
+            <p class="form-error" data-topic-error="true" role="alert" hidden="hidden"></p>
+            <ui:include src="/WEB-INF/templates/messages.xhtml"/>
+          </h:form>
+
+          <p class="promises">End-to-end encrypted<i aria-hidden="true"></i>No sign-up<i aria-hidden="true"></i>Free for students</p>
         </div>
-        <div class="layer layer--sheet layer--twin" aria-hidden="true">
-          <div class="sheet sheet--sealed">
-            <span class="sheet__tape"></span>
-            <div class="sheet__title">#{hero.sealedTitle}</div>
-            <ul class="sheet__notes">
-              <ui:repeat value="#{hero.notes}" var="note">
-                <li class="sheet__note sheet__note--#{note.color}">#{note.sealed}</li>
-              </ui:repeat>
-            </ul>
-            <div class="sheet__plan">
-              <b>#{hero.sealedPlan}</b>
-              <ul>
-                <ui:repeat value="#{hero.tasks}" var="task">
-                  <li><i></i>#{task.sealed}</li>
-                </ui:repeat>
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        <!-- The lens ring that follows the cursor. -->
-        <div class="lens" aria-hidden="true"><span>What the server sees</span></div>
-
-        <div class="intro">
-          <p class="eyebrow"><span>Think alone</span><span>Share at once</span><span>Plan together</span></p>
-          <h2 class="intro__headline reveal-line"><span>Group projects,</span> <span>minus the loudest voice.</span></h2>
-          <p class="intro__copy reveal-line">A shared notebook where everyone writes first, then the group builds on it. Encrypted in your browser, so not even our server can read it.</p>
-        </div>
-
-        <!-- Project kits as a shelf of notebooks. Each one links back here with the kit chosen. -->
-        <aside class="shelf" aria-label="Modes" data-shelf="true">
-          <div class="shelf__books">
-            <ui:repeat value="#{kits.all}" var="kit" varStatus="s">
-              <h:link outcome="/index" fragment="start" styleClass="book book--c#{s.index % 5}#{s.first ? ' is-active' : ''}"
-                      p:data-book="#{s.index}" p:aria-label="Start a #{kit.name}">
-                <f:param name="kit" value="#{kit.id}"/>
-                <span class="book__page" aria-hidden="true">
-                  <small>Mode 0#{s.index + 1}</small>
-                  <span>#{kit.description}</span>
-                </span>
-                <span class="book__cover" aria-hidden="true">
-                  <small>Mode 0#{s.index + 1}</small>
-                  <b>#{kit.name}</b>
-                </span>
-              </h:link>
-            </ui:repeat>
-          </div>
-          <div class="shelf__meta">
-            <small>Three modes</small>
-            <ui:repeat value="#{kits.all}" var="kit" varStatus="s">
-              <p class="shelf__caption#{s.first ? ' is-active' : ''}" data-caption="#{s.index}">#{kit.description}</p>
-            </ui:repeat>
-            <div class="shelf__dots" role="group" aria-label="Show a kit">
-              <ui:repeat value="#{kits.all}" var="kit" varStatus="s">
-                <button type="button" class="shelf__dot#{s.first ? ' is-active' : ''}" data-dot="#{s.index}" aria-label="Show #{kit.name}"></button>
-              </ui:repeat>
-            </div>
-          </div>
-        </aside>
-
-        <!--
-          The writing pad: the real "start a session" form. The name and theme fields have
-          no name attribute, so the browser never sends them: page.js keeps them in
-          sessionStorage and the board encrypts them on first open. Mode and expiry are
-          ordinary Faces input.
-        -->
-        <h:form id="create" styleClass="pad" prependId="false" p:data-mode="#{landing.kitId}">
-          <h:selectOneRadio id="mode" value="#{landing.kitId}" layout="list" styleClass="modes" p:aria-label="Mode">
-            <f:selectItems value="#{kits.all}" var="kit" itemValue="#{kit.id}" itemLabel="#{kit.name}"/>
-          </h:selectOneRadio>
-          <div class="pad__head">
-            <label for="question" data-name-label="true">Name your session</label>
-            <span class="pad__count" data-pad-count="true" aria-hidden="true"></span>
-          </div>
-          <textarea id="question" placeholder="#{hero.examples[0]}" maxlength="120" rows="1"
-                    data-topic="true" data-examples="#{hero.exampleLines}"></textarea>
-          <div class="pad__theme" data-theme-row="true">
-            <label for="theme">Theme</label>
-            <input id="theme" type="text" maxlength="160" autocomplete="off" data-theme="true"
-                   placeholder="e.g. A greener campus"/>
-          </div>
-          <span class="pad__seal" aria-hidden="true"><nb:icon name="lock-keyhole" size="14"/> sealed</span>
-          <p class="no-js form-error">Turn on JavaScript: the session is encrypted in the browser before anything is saved.</p>
-          <p class="form-error" data-topic-error="true" role="alert" hidden="hidden"></p>
-
-          <div class="pad__footer">
-            <label class="pad__select">
-              <span class="sr-only">Keep for</span>
-              <nb:icon name="clock-3" size="15"/>
-              <h:selectOneMenu value="#{landing.expiryHours}">
-                <f:selectItems value="#{landing.expiries}" var="expiry" itemValue="#{expiry.hours}" itemLabel="#{expiry.label}"/>
-              </h:selectOneMenu>
-            </label>
-            <h:commandButton id="start" value="Start" action="#{landing.create}" styleClass="cta js-only"
-                             p:data-create="true"/>
-          </div>
-          <ui:include src="/WEB-INF/templates/messages.xhtml"/>
-        </h:form>
-
-        <ul class="promises" aria-label="Product promises">
-          <li><nb:icon name="lock-keyhole" size="15"/> End-to-end encrypted</li>
-          <li><nb:icon name="users-round" size="15"/> No sign-up</li>
-          <li><nb:icon name="shield-check" size="15"/> Free for students</li>
-        </ul>
       </section>
 
-      <section id="how-it-works" class="how">
-        <div class="how__intro">
-          <h2>From theme<br/>to prototype.</h2>
-          <p>The hackathon idea sprint, step by step. Everyone thinks alone first, so the loudest voice doesn't win.</p>
-        </div>
-        <ol class="phase-list">
-          <ui:repeat value="#{steps.all}" var="step">
-            <li>
-              <span class="phase-list__number">#{step.number}</span>
-              <div><strong>#{step.title}</strong><span>#{step.copy}</span></div>
+      <section id="how-it-works" class="how" aria-labelledby="how-title">
+        <h2 id="how-title" class="how__title">How it works</h2>
+        <p class="how__lede">A hackathon sprint, from theme to prototype.</p>
+        <ol class="steps" data-reveal="true">
+          <ui:repeat value="#{steps.all}" var="step" varStatus="s">
+            <li class="step" style="--i:#{s.index}">
+              <span class="step__num" aria-hidden="true">#{step.number}</span>
+              <strong>#{step.title}</strong>
+              <span>#{step.copy}</span>
             </li>
           </ui:repeat>
         </ol>
       </section>
 
-      <ui:include src="/WEB-INF/templates/footer.xhtml"/>
+      <footer class="foot">
+        <img class="foot__flourish" src="#{resource['img:flourish.png']}" alt=""/>
+        <p>
+          <a href="#{request.contextPath}/privacy">What the server sees</a><i aria-hidden="true"></i><a href="https://github.com/Asttr0/impeccable-board" target="_blank" rel="noreferrer">Open source</a><i aria-hidden="true"></i><span>No trackers</span>
+        </p>
+      </footer>
     </main>
   </ui:define>
 
   <ui:define name="scripts">
     <h:outputScript library="js" name="hero.js" target="body"/>
+    <script type="module" src="#{request.contextPath}/assets/backdrop.js?v=#{build.stamp}"></script>
   </ui:define>
 </ui:composition>
