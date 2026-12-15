@@ -12,6 +12,7 @@
   if (splash) splash.addEventListener("click", function () { root.classList.add("splash-skip"); });
 
   parallax(document.querySelector("[data-hero]"));
+  fadeOnScroll(document.querySelector("[data-hero]"));
   document.querySelectorAll("[data-tilt]").forEach(tilt);
   choose(document.querySelectorAll("[data-mode-choice]"));
   examples(document.querySelector("[data-topic]"));
@@ -39,6 +40,21 @@
       el.style.setProperty("--my", now.y.toFixed(4));
       frame = Math.abs(target.x - now.x) + Math.abs(target.y - now.y) > 0.002 ? requestAnimationFrame(tick) : 0;
     }
+  }
+
+  /* The background runs behind the whole page and fades softly as it scrolls past the hero,
+     so How it works sits on a calmer, still textured, page. */
+  function fadeOnScroll(el) {
+    if (!el) return;
+    var frame = 0;
+    function update() {
+      frame = 0;
+      var progress = Math.min(1, Math.max(0, window.scrollY / (window.innerHeight * 0.85)));
+      el.style.setProperty("--fade", (1 - 0.68 * progress).toFixed(3));
+    }
+    window.addEventListener("scroll", function () { if (!frame) frame = requestAnimationFrame(update); }, { passive: true });
+    window.addEventListener("resize", update);
+    update();
   }
 
   /* Mode cards lean toward the pointer, and a light follows it across the card. */

@@ -23,7 +23,7 @@
   </ui:define>
 
   <ui:define name="body">
-    <main class="royal">
+    <main class="royal" data-hero="true">
       <!--
         Opening scene: the name is traced in outline, filled in and given its pink shadow,
         a flourish opens under it, then the page opens from the centre onto the hero.
@@ -37,11 +37,16 @@
         <img class="splash__flourish" src="#{resource['img:flourish.png']}" alt=""/>
       </div>
 
-      <section class="hero" data-hero="true" aria-labelledby="hero-title">
-        <!-- The transition screens' braille background (assets/backdrop.js), under a veil. -->
-        <canvas class="backdrop" data-plasma="true" aria-hidden="true"></canvas>
-        <div class="veil" aria-hidden="true"></div>
-        <div class="hero__frame" aria-hidden="true"></div>
+      <!--
+        Behind the whole page: the transition screens' braille background (assets/backdrop.js)
+        under a veil, both fixed to the screen and fading as the page scrolls, and one gold
+        frame from the top of the page to the bottom.
+      -->
+      <canvas class="backdrop" data-plasma="true" aria-hidden="true"></canvas>
+      <div class="veil" aria-hidden="true"></div>
+      <div class="page-frame" aria-hidden="true"></div>
+
+      <section class="hero" aria-labelledby="hero-title">
 
         <header class="topbar">
           <nb:brand/>

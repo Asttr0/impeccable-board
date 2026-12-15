@@ -47,25 +47,24 @@ html.splash-skip { --t0: 0s; }
 html:has(body.royal-body), body.royal-body { background: var(--night); }
 ::selection { background: var(--accent); color: var(--night); }
 
-.royal { min-height: 100vh; color: var(--cream); background: var(--night); font-family: var(--serif); overflow-x: clip; }
+.royal { --mx: 0; --my: 0; --fade: 1; position: relative; isolation: isolate; min-height: 100vh; color: var(--cream); background: var(--night); font-family: var(--serif); overflow-x: clip; }
 .royal :focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; }
 
 /* ---------- Hero ---------- */
-.hero { --mx: 0; --my: 0; position: relative; isolation: isolate; min-height: 100svh; display: flex; flex-direction: column; padding: 16px; overflow: hidden; }
-.backdrop { position: absolute; inset: -12px; z-index: -3; width: calc(100% + 24px); height: calc(100% + 24px); display: block; opacity: var(--bo, .62); translate: calc(var(--mx) * -8px) calc(var(--my) * -6px); }
+.hero { position: relative; isolation: isolate; min-height: 100svh; display: flex; flex-direction: column; padding: 16px; }
+.backdrop { position: fixed; inset: -12px; z-index: -3; width: calc(100% + 24px); height: calc(100% + 24px); display: block; opacity: calc(var(--bo, .62) * var(--fade)); translate: calc(var(--mx) * -8px) calc(var(--my) * -6px); }
 .backdrop.plasma--fallback { display: none; }
 /* Dims the background for a moment while it changes look (html.is-switching). */
 .veil::after { content: ""; position: absolute; inset: 0; background: var(--night); opacity: 0; }
 /* The other looks are busier than the hackathon one: softer. */
 [data-stage="presentation"] .backdrop { --bo: .5; }
 [data-stage="notebook"] .backdrop { --bo: .36; }
-.veil { position: absolute; inset: 0; z-index: -2; pointer-events: none;
+.veil { position: fixed; inset: 0; z-index: -2; pointer-events: none;
   background:
     radial-gradient(ellipse 50% 46% at 50% 50%, rgba(29, 29, 49, .9), rgba(29, 29, 49, .62) 62%, rgba(29, 29, 49, .3) 100%),
     radial-gradient(circle at 86% 8%, color-mix(in srgb, var(--ink-shadow) 24%, transparent), transparent 34%),
-    radial-gradient(circle at 10% 92%, rgba(224, 162, 27, .16), transparent 36%),
-    linear-gradient(transparent 70%, var(--night) 99%); }
-.hero__frame { position: absolute; inset: 16px; z-index: -1; pointer-events: none; border: 26px solid transparent; border-image: var(--frame) 20 stretch; opacity: .85; }
+    radial-gradient(circle at 10% 92%, rgba(224, 162, 27, .16), transparent 36%); }
+.page-frame { position: absolute; inset: 16px; z-index: -1; pointer-events: none; border: 26px solid transparent; border-image: var(--frame) 20 stretch; opacity: .85; }
 
 .topbar { display: flex; align-items: center; gap: 28px; padding: 22px 40px 0; }
 .topbar .brand { margin-right: auto; }
@@ -212,7 +211,7 @@ html.can-reveal .how:not(.is-in) :is(.flow, .how__title) { opacity: 0; }
 }
 @media (max-width: 720px) {
   .hero { min-height: 0; padding: 10px; }
-  .hero__frame { inset: 10px; border-width: 22px; }
+  .page-frame { inset: 10px; border-width: 22px; }
   .topbar { padding: 18px 22px 0; gap: 16px; }
   .topbar__links { gap: 16px; }
   .topbar__links a { font-size: 15px; }
@@ -233,7 +232,12 @@ html.can-reveal .how:not(.is-in) :is(.flow, .how__title) { opacity: 0; }
   .panel .start { width: 100%; }
   .promises { font-size: 14px; line-height: 2; }
   .promises i { margin: 0 9px 2px; }
+  .how { padding: 76px 36px 30px; }
   .steps { grid-template-columns: 1fr; gap: 26px; max-width: 420px; margin-top: 44px; text-align: left; }
+  .blank { padding: 40px 26px 38px; }
+  .foot { padding: 56px 36px 50px; }
+  .foot p { line-height: 2; }
+  .foot :is(a, span) { white-space: nowrap; }
   .steps::before { left: 21px; right: auto; top: 22px; bottom: 22px; width: 1px; height: auto; background: linear-gradient(transparent, var(--gold) 8%, var(--gold) 92%, transparent); transform-origin: top; }
   .how.is-in .flow .steps::before { animation-name: grow-down; }
   .step { display: grid; grid-template-columns: 48px 1fr; column-gap: 18px; align-items: start; }
@@ -244,7 +248,7 @@ html.can-reveal .how:not(.is-in) :is(.flow, .how__title) { opacity: 0; }
 /* ---------- Arrival ---------- */
 @media (prefers-reduced-motion: no-preference) {
   .backdrop { animation: fade 2.2s ease var(--t0) both; }
-  .hero__frame { animation: frame-in 1.4s var(--ease) var(--t0) both; }
+  .page-frame { animation: frame-in 1.4s var(--ease) var(--t0) both; }
   .topbar { animation: fade-down 900ms var(--ease) calc(var(--t0) + .3s) both; }
   .title__line--a .title__mask > span { animation: rise 1s cubic-bezier(.2, .9, .1, 1) calc(var(--t0) + .2s + var(--i) * 55ms) both, pop .5s var(--ease) calc(var(--t0) + .75s + var(--i) * 55ms) both; }
   .title__line--b .title__mask > span { animation: drop 1s cubic-bezier(.2, .9, .1, 1) calc(var(--t0) + .2s + var(--i) * 55ms) both, pop .5s var(--ease) calc(var(--t0) + .75s + var(--i) * 55ms) both; }
